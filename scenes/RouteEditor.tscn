@@ -1,0 +1,207 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/RouteEditor.gd" id="1_ed"]
+[ext_resource type="Script" path="res://scripts/ui/RoutePreviewMap.gd" id="2_map"]
+
+[node name="RouteEditor" type="Control" node_paths=PackedStringArray("routes_list", "route_name_input", "route_desc_input", "steps_list", "preview_map", "status_label", "new_route_btn", "delete_route_btn", "add_straight_btn", "add_right_btn", "add_left_btn", "add_uturn_btn", "add_pullover_btn", "move_up_btn", "move_down_btn", "remove_step_btn", "save_btn", "launch_btn", "back_btn")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ed")
+routes_list = NodePath("Margin/MainVBox/BodyHBox/LeftCol/RoutesList")
+route_name_input = NodePath("Margin/MainVBox/BodyHBox/MidCol/RouteNameInput")
+route_desc_input = NodePath("Margin/MainVBox/BodyHBox/MidCol/RouteDescInput")
+steps_list = NodePath("Margin/MainVBox/BodyHBox/MidCol/StepsList")
+preview_map = NodePath("Margin/MainVBox/BodyHBox/RightCol/RoutePreviewMap")
+status_label = NodePath("Margin/MainVBox/StatusLabel")
+new_route_btn = NodePath("Margin/MainVBox/BodyHBox/LeftCol/LeftBtns/NewRouteBtn")
+delete_route_btn = NodePath("Margin/MainVBox/BodyHBox/LeftCol/LeftBtns/DeleteRouteBtn")
+add_straight_btn = NodePath("Margin/MainVBox/BodyHBox/MidCol/AddBtnsRow1/AddStraightBtn")
+add_right_btn = NodePath("Margin/MainVBox/BodyHBox/MidCol/AddBtnsRow1/AddRightBtn")
+add_left_btn = NodePath("Margin/MainVBox/BodyHBox/MidCol/AddBtnsRow1/AddLeftBtn")
+add_uturn_btn = NodePath("Margin/MainVBox/BodyHBox/MidCol/AddBtnsRow2/AddUTurnBtn")
+add_pullover_btn = NodePath("Margin/MainVBox/BodyHBox/MidCol/AddBtnsRow2/AddPullOverBtn")
+move_up_btn = NodePath("Margin/MainVBox/BodyHBox/MidCol/EditStepRow/MoveUpBtn")
+move_down_btn = NodePath("Margin/MainVBox/BodyHBox/MidCol/EditStepRow/MoveDownBtn")
+remove_step_btn = NodePath("Margin/MainVBox/BodyHBox/MidCol/EditStepRow/RemoveStepBtn")
+save_btn = NodePath("Margin/MainVBox/FooterBtns/SaveBtn")
+launch_btn = NodePath("Margin/MainVBox/FooterBtns/LaunchBtn")
+back_btn = NodePath("Margin/MainVBox/FooterBtns/BackBtn")
+
+[node name="Bg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.07, 0.10, 0.15, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 18
+
+[node name="MainVBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Margin/MainVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "РЕДАКТОР ЭКЗАМЕНАЦИОННЫХ МАРШРУТОВ ИНСТРУКТОРА (АЛМАТЫ)"
+
+[node name="BodyHBox" type="HBoxContainer" parent="Margin/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="LeftCol" type="VBoxContainer" parent="Margin/MainVBox/BodyHBox"]
+custom_minimum_size = Vector2(310, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LeftLbl" type="Label" parent="Margin/MainVBox/BodyHBox/LeftCol"]
+layout_mode = 2
+text = "Сохраненные маршруты:"
+
+[node name="RoutesList" type="ItemList" parent="Margin/MainVBox/BodyHBox/LeftCol"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LeftBtns" type="HBoxContainer" parent="Margin/MainVBox/BodyHBox/LeftCol"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NewRouteBtn" type="Button" parent="Margin/MainVBox/BodyHBox/LeftCol/LeftBtns"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ Новый"
+
+[node name="DeleteRouteBtn" type="Button" parent="Margin/MainVBox/BodyHBox/LeftCol/LeftBtns"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Удалить"
+
+[node name="MidCol" type="VBoxContainer" parent="Margin/MainVBox/BodyHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="NameLbl" type="Label" parent="Margin/MainVBox/BodyHBox/MidCol"]
+layout_mode = 2
+text = "Название и заметка инструктора:"
+
+[node name="RouteNameInput" type="LineEdit" parent="Margin/MainVBox/BodyHBox/MidCol"]
+layout_mode = 2
+placeholder_text = "Название маршрута..."
+
+[node name="RouteDescInput" type="LineEdit" parent="Margin/MainVBox/BodyHBox/MidCol"]
+layout_mode = 2
+placeholder_text = "Описание маршрута..."
+
+[node name="StepsLbl" type="Label" parent="Margin/MainVBox/BodyHBox/MidCol"]
+layout_mode = 2
+text = "Последовательность команд инструктора:"
+
+[node name="StepsList" type="ItemList" parent="Margin/MainVBox/BodyHBox/MidCol"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="AddBtnsRow1" type="HBoxContainer" parent="Margin/MainVBox/BodyHBox/MidCol"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="AddStraightBtn" type="Button" parent="Margin/MainVBox/BodyHBox/MidCol/AddBtnsRow1"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ ⬆ Прямо"
+
+[node name="AddRightBtn" type="Button" parent="Margin/MainVBox/BodyHBox/MidCol/AddBtnsRow1"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ ➡ Направо"
+
+[node name="AddLeftBtn" type="Button" parent="Margin/MainVBox/BodyHBox/MidCol/AddBtnsRow1"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ ⬅ Налево"
+
+[node name="AddBtnsRow2" type="HBoxContainer" parent="Margin/MainVBox/BodyHBox/MidCol"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="AddUTurnBtn" type="Button" parent="Margin/MainVBox/BodyHBox/MidCol/AddBtnsRow2"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ ↩ Разворот"
+
+[node name="AddPullOverBtn" type="Button" parent="Margin/MainVBox/BodyHBox/MidCol/AddBtnsRow2"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "+ 🅿 Остановка у края"
+
+[node name="EditStepRow" type="HBoxContainer" parent="Margin/MainVBox/BodyHBox/MidCol"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="MoveUpBtn" type="Button" parent="Margin/MainVBox/BodyHBox/MidCol/EditStepRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "▲ Выше"
+
+[node name="MoveDownBtn" type="Button" parent="Margin/MainVBox/BodyHBox/MidCol/EditStepRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "▼ Ниже"
+
+[node name="RemoveStepBtn" type="Button" parent="Margin/MainVBox/BodyHBox/MidCol/EditStepRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "✕ Убрать шаг"
+
+[node name="RightCol" type="VBoxContainer" parent="Margin/MainVBox/BodyHBox"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="MapLbl" type="Label" parent="Margin/MainVBox/BodyHBox/RightCol"]
+layout_mode = 2
+text = "Схема маршрута (Алматы):"
+
+[node name="RoutePreviewMap" type="Control" parent="Margin/MainVBox/BodyHBox/RightCol"]
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("2_map")
+
+[node name="FooterBtns" type="HBoxContainer" parent="Margin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SaveBtn" type="Button" parent="Margin/MainVBox/FooterBtns"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Сохранить маршрут"
+
+[node name="LaunchBtn" type="Button" parent="Margin/MainVBox/FooterBtns"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "▶ Запустить экзамен по этому маршруту"
+
+[node name="BackBtn" type="Button" parent="Margin/MainVBox/FooterBtns"]
+layout_mode = 2
+text = "В главное меню"
+
+[node name="StatusLabel" type="Label" parent="Margin/MainVBox"]
+layout_mode = 2
+text = ""

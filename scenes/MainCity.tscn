@@ -1,0 +1,674 @@
+[gd_scene load_steps=27 format=3]
+
+[ext_resource type="Script" path="res://scripts/road/CityBootstrap.gd" id="1_city"]
+[ext_resource type="Script" path="res://scripts/vehicle/PlayerCarController.gd" id="2_car"]
+[ext_resource type="Script" path="res://scripts/vehicle/CarTelemetry.gd" id="3_telem"]
+[ext_resource type="Script" path="res://scripts/vehicle/LaneTracker.gd" id="4_tracker"]
+[ext_resource type="Script" path="res://scripts/ai/DrivingInstructor.gd" id="5_instr"]
+[ext_resource type="Script" path="res://scripts/ui/ExamHUD.gd" id="6_hud"]
+[ext_resource type="Script" path="res://scripts/ui/MiniMapRadar.gd" id="7_radar"]
+[ext_resource type="Script" path="res://scripts/ui/TouchDriveOverlay.gd" id="8_touch"]
+[ext_resource type="PackedScene" path="res://scenes/TheoryQuizPanel.tscn" id="9_quiz"]
+[ext_resource type="Script" path="res://scripts/vehicle/SmoothFollowCamera.gd" id="10_cam"]
+[ext_resource type="Script" path="res://scripts/vehicle/EngineAudioSynthesizer.gd" id="11_eng"]
+[ext_resource type="Script" path="res://scripts/ai/TutorialDirector.gd" id="12_tut"]
+[ext_resource type="Script" path="res://scripts/vehicle/ViolationReplayRecorder.gd" id="13_rep"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_1"]
+sky_top_color = Color(0.28, 0.52, 0.85, 1)
+sky_horizon_color = Color(0.72, 0.82, 0.92, 1)
+ground_bottom_color = Color(0.2, 0.22, 0.2, 1)
+ground_horizon_color = Color(0.65, 0.72, 0.75, 1)
+
+[sub_resource type="Sky" id="Sky_1"]
+sky_material = SubResource("ProceduralSkyMaterial_1")
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 2
+sky = SubResource("Sky_1")
+ambient_light_source = 3
+tonemap_mode = 2
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_chassis"]
+size = Vector3(1.85, 1.0, 4.45)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_body"]
+albedo_color = Color(0.92, 0.94, 0.97, 1)
+metallic = 0.35
+roughness = 0.28
+
+[sub_resource type="BoxMesh" id="BoxMesh_chassis"]
+material = SubResource("StandardMaterial3D_body")
+size = Vector3(1.85, 0.72, 4.35)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cabin"]
+albedo_color = Color(0.14, 0.18, 0.24, 1)
+roughness = 0.15
+
+[sub_resource type="BoxMesh" id="BoxMesh_cabin"]
+material = SubResource("StandardMaterial3D_cabin")
+size = Vector3(1.62, 0.58, 2.25)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wheel"]
+albedo_color = Color(0.1, 0.1, 0.11, 1)
+roughness = 0.85
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_wheel"]
+material = SubResource("StandardMaterial3D_wheel")
+top_radius = 0.36
+bottom_radius = 0.36
+height = 0.24
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_blinker"]
+albedo_color = Color(1, 0.55, 0.05, 1)
+emission_enabled = true
+emission = Color(1, 0.55, 0.05, 1)
+emission_energy_multiplier = 2.2
+
+[sub_resource type="BoxMesh" id="BoxMesh_blinker"]
+material = SubResource("StandardMaterial3D_blinker")
+size = Vector3(0.24, 0.16, 0.12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sign"]
+albedo_color = Color(0.1, 0.45, 0.9, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_roofsign"]
+material = SubResource("StandardMaterial3D_sign")
+size = Vector3(0.75, 0.22, 0.32)
+
+[node name="MainCity" type="Node3D" node_paths=PackedStringArray("player_car", "instructor", "tutorial_director")]
+script = ExtResource("1_city")
+player_car = NodePath("PlayerCar")
+instructor = NodePath("PlayerCar/DrivingInstructor")
+tutorial_director = NodePath("TutorialDirector")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 35, 0)
+shadow_enabled = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="SmoothFollowCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target_car")]
+current = true
+fov = 68.0
+far = 750.0
+script = ExtResource("10_cam")
+target_car = NodePath("../PlayerCar")
+
+[node name="TutorialDirector" type="Node" parent="." node_paths=PackedStringArray("car", "telemetry")]
+script = ExtResource("12_tut")
+car = NodePath("../PlayerCar")
+telemetry = NodePath("../PlayerCar/CarTelemetry")
+
+[node name="ViolationReplayRecorder" type="Node" parent="." node_paths=PackedStringArray("car", "camera")]
+script = ExtResource("13_rep")
+car = NodePath("../PlayerCar")
+camera = NodePath("../SmoothFollowCamera")
+
+[node name="PlayerCar" type="VehicleBody3D" parent="." node_paths=PackedStringArray("telemetry", "smooth_camera")]
+transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, -93.125, 0.65, 79)
+mass = 1350.0
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, -0.35, 0)
+script = ExtResource("2_car")
+telemetry = NodePath("CarTelemetry")
+smooth_camera = NodePath("../SmoothFollowCamera")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PlayerCar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+shape = SubResource("BoxShape3D_chassis")
+
+[node name="ChassisMesh" type="MeshInstance3D" parent="PlayerCar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.62, 0)
+mesh = SubResource("BoxMesh_chassis")
+
+[node name="CabinMesh" type="MeshInstance3D" parent="PlayerCar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.24, -0.15)
+mesh = SubResource("BoxMesh_cabin")
+
+[node name="RoofSchoolSign" type="MeshInstance3D" parent="PlayerCar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.64, -0.15)
+mesh = SubResource("BoxMesh_roofsign")
+
+[node name="BlinkerLeftMesh" type="MeshInstance3D" parent="PlayerCar"]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.78, 0.65, 2.24)
+mesh = SubResource("BoxMesh_blinker")
+
+[node name="BlinkerRightMesh" type="MeshInstance3D" parent="PlayerCar"]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.78, 0.65, 2.24)
+mesh = SubResource("BoxMesh_blinker")
+
+[node name="HeadlightLeft" type="SpotLight3D" parent="PlayerCar"]
+visible = false
+transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, 0.65, 0.68, 2.22)
+light_energy = 4.6
+spot_range = 40.0
+spot_angle = 32.0
+
+[node name="HeadlightRight" type="SpotLight3D" parent="PlayerCar"]
+visible = false
+transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, -0.65, 0.68, 2.22)
+light_energy = 4.6
+spot_range = 40.0
+spot_angle = 32.0
+
+[node name="WheelFL" type="VehicleWheel3D" parent="PlayerCar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.82, 0.38, 1.35)
+use_as_traction = true
+use_as_steering = true
+wheel_radius = 0.36
+wheel_rest_length = 0.18
+wheel_friction_slip = 3.2
+suspension_travel = 0.25
+suspension_stiffness = 45.0
+damping_compression = 0.85
+damping_relaxation = 0.9
+
+[node name="MeshFL" type="MeshInstance3D" parent="PlayerCar/WheelFL"]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="WheelFR" type="VehicleWheel3D" parent="PlayerCar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.82, 0.38, 1.35)
+use_as_traction = true
+use_as_steering = true
+wheel_radius = 0.36
+wheel_rest_length = 0.18
+wheel_friction_slip = 3.2
+suspension_travel = 0.25
+suspension_stiffness = 45.0
+damping_compression = 0.85
+damping_relaxation = 0.9
+
+[node name="MeshFR" type="MeshInstance3D" parent="PlayerCar/WheelFR"]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="WheelRL" type="VehicleWheel3D" parent="PlayerCar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.82, 0.38, -1.35)
+use_as_traction = true
+wheel_radius = 0.36
+wheel_rest_length = 0.18
+wheel_friction_slip = 3.2
+suspension_travel = 0.25
+suspension_stiffness = 45.0
+damping_compression = 0.85
+damping_relaxation = 0.9
+
+[node name="MeshRL" type="MeshInstance3D" parent="PlayerCar/WheelRL"]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="WheelRR" type="VehicleWheel3D" parent="PlayerCar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.82, 0.38, -1.35)
+use_as_traction = true
+wheel_radius = 0.36
+wheel_rest_length = 0.18
+wheel_friction_slip = 3.2
+suspension_travel = 0.25
+suspension_stiffness = 45.0
+damping_compression = 0.85
+damping_relaxation = 0.9
+
+[node name="MeshRR" type="MeshInstance3D" parent="PlayerCar/WheelRR"]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="CarTelemetry" type="Node" parent="PlayerCar" node_paths=PackedStringArray("car_body")]
+script = ExtResource("3_telem")
+car_body = NodePath("..")
+
+[node name="LaneTracker" type="Node" parent="PlayerCar" node_paths=PackedStringArray("telemetry")]
+script = ExtResource("4_tracker")
+telemetry = NodePath("../CarTelemetry")
+
+[node name="DrivingInstructor" type="Node" parent="PlayerCar" node_paths=PackedStringArray("telemetry")]
+script = ExtResource("5_instr")
+telemetry = NodePath("../CarTelemetry")
+
+[node name="EngineAudioSynthesizer" type="AudioStreamPlayer" parent="PlayerCar" node_paths=PackedStringArray("car")]
+script = ExtResource("11_eng")
+car = NodePath("..")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="ExamHUD" type="Control" parent="CanvasLayer" node_paths=PackedStringArray("car", "telemetry", "instructor", "tutorial_director", "replay_recorder", "mirror_container", "mirror_camera", "mirror_label", "theory_quiz_panel", "speed_label", "speed_limit_label", "gear_label", "rpm_label", "blinkers_label", "lights_label", "systems_label", "diagnostics_panel", "diagnostics_label", "slope_parking_label", "points_label", "maneuvers_label", "instructor_label", "violation_popup", "violation_text", "result_panel", "result_title", "restart_button", "replay_result_button", "dashboard_button", "menu_button", "tutorial_panel", "tutorial_step_title", "tutorial_key_badge", "tutorial_desc", "tutorial_progress", "tutorial_skip_btn", "replay_panel", "replay_header", "replay_timeline", "replay_status_label", "replay_prev_btn", "replay_play_btn", "replay_slow_btn", "replay_cam_btn", "replay_next_btn", "replay_close_btn")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("6_hud")
+car = NodePath("../../PlayerCar")
+telemetry = NodePath("../../PlayerCar/CarTelemetry")
+instructor = NodePath("../../PlayerCar/DrivingInstructor")
+tutorial_director = NodePath("../../TutorialDirector")
+replay_recorder = NodePath("../../ViolationReplayRecorder")
+mirror_container = NodePath("RearMirrorContainer")
+mirror_camera = NodePath("RearMirrorContainer/RearMirrorViewport/MirrorCamera")
+mirror_label = NodePath("MirrorModeLabel")
+theory_quiz_panel = NodePath("TheoryQuizPanel")
+speed_label = NodePath("BottomLeftPanel/VBox/SpeedLabel")
+speed_limit_label = NodePath("BottomLeftPanel/VBox/SpeedLimitLabel")
+gear_label = NodePath("BottomLeftPanel/VBox/GearLabel")
+rpm_label = NodePath("BottomLeftPanel/VBox/RpmLabel")
+blinkers_label = NodePath("BottomLeftPanel/VBox/BlinkersLabel")
+lights_label = NodePath("BottomLeftPanel/VBox/LightsLabel")
+systems_label = NodePath("BottomLeftPanel/VBox/SystemsLabel")
+diagnostics_panel = NodePath("DiagnosticsPanel")
+diagnostics_label = NodePath("DiagnosticsPanel/DiagLabel")
+slope_parking_label = NodePath("SlopeParkingHint")
+points_label = NodePath("TopRightPanel/VBox/PointsLabel")
+maneuvers_label = NodePath("TopRightPanel/VBox/ManeuversLabel")
+instructor_label = NodePath("TopCenterPanel/InstructorLabel")
+violation_popup = NodePath("ViolationPopup")
+violation_text = NodePath("ViolationPopup/ViolationText")
+result_panel = NodePath("ResultPanel")
+result_title = NodePath("ResultPanel/VBox/ResultTitle")
+restart_button = NodePath("ResultPanel/VBox/RestartButton")
+replay_result_button = NodePath("ResultPanel/VBox/ReplayResultButton")
+dashboard_button = NodePath("ResultPanel/VBox/DashboardButton")
+menu_button = NodePath("ResultPanel/VBox/MenuButton")
+tutorial_panel = NodePath("TutorialPanel")
+tutorial_step_title = NodePath("TutorialPanel/Margin/VBox/StepTitle")
+tutorial_key_badge = NodePath("TutorialPanel/Margin/VBox/KeyBadge")
+tutorial_desc = NodePath("TutorialPanel/Margin/VBox/StepDesc")
+tutorial_progress = NodePath("TutorialPanel/Margin/VBox/StepProgress")
+tutorial_skip_btn = NodePath("TutorialPanel/Margin/VBox/SkipBtn")
+replay_panel = NodePath("ReplayPanel")
+replay_header = NodePath("ReplayPanel/Margin/VBox/ReplayHeader")
+replay_timeline = NodePath("ReplayPanel/Margin/VBox/ReplayTimeline")
+replay_status_label = NodePath("ReplayPanel/Margin/VBox/ReplayStatus")
+replay_prev_btn = NodePath("ReplayPanel/Margin/VBox/Controls/PrevBtn")
+replay_play_btn = NodePath("ReplayPanel/Margin/VBox/Controls/PlayBtn")
+replay_slow_btn = NodePath("ReplayPanel/Margin/VBox/Controls/SlowBtn")
+replay_cam_btn = NodePath("ReplayPanel/Margin/VBox/Controls/CamBtn")
+replay_next_btn = NodePath("ReplayPanel/Margin/VBox/Controls/NextBtn")
+replay_close_btn = NodePath("ReplayPanel/Margin/VBox/Controls/CloseBtn")
+
+[node name="RearMirrorContainer" type="SubViewportContainer" parent="CanvasLayer/ExamHUD"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -160.0
+offset_top = 12.0
+offset_right = 160.0
+offset_bottom = 78.0
+grow_horizontal = 2
+stretch = true
+
+[node name="RearMirrorViewport" type="SubViewport" parent="CanvasLayer/ExamHUD/RearMirrorContainer"]
+handle_input_locally = false
+size = Vector2i(320, 66)
+render_target_update_mode = 4
+
+[node name="MirrorCamera" type="Camera3D" parent="CanvasLayer/ExamHUD/RearMirrorContainer/RearMirrorViewport"]
+fov = 65.0
+
+[node name="MirrorModeLabel" type="Label" parent="CanvasLayer/ExamHUD"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -220.0
+offset_top = 80.0
+offset_right = 220.0
+offset_bottom = 100.0
+grow_horizontal = 2
+theme_override_font_sizes/font_size = 12
+text = "Зеркало [M]: АВТО"
+horizontal_alignment = 1
+
+[node name="TopCenterPanel" type="PanelContainer" parent="CanvasLayer/ExamHUD"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -345.0
+offset_top = 102.0
+offset_right = 345.0
+offset_bottom = 164.0
+grow_horizontal = 2
+
+[node name="InstructorLabel" type="Label" parent="CanvasLayer/ExamHUD/TopCenterPanel"]
+layout_mode = 2
+text = "Инструктор: Подготовка к старту..."
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="SlopeParkingHint" type="Label" parent="CanvasLayer/ExamHUD"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -340.0
+offset_top = -64.0
+offset_right = 340.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.25, 0.95, 0.45, 1)
+theme_override_font_sizes/font_size = 15
+text = "Помощник парковки / Уклон"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TopRightPanel" type="PanelContainer" parent="CanvasLayer/ExamHUD"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -305.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 92.0
+grow_horizontal = 0
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/ExamHUD/TopRightPanel"]
+layout_mode = 2
+
+[node name="PointsLabel" type="Label" parent="CanvasLayer/ExamHUD/TopRightPanel/VBox"]
+layout_mode = 2
+text = "Штрафные баллы: 0 / 100"
+
+[node name="ManeuversLabel" type="Label" parent="CanvasLayer/ExamHUD/TopRightPanel/VBox"]
+layout_mode = 2
+text = "Задания экзамена: 0 / 5"
+
+[node name="MiniMapRadar" type="Control" parent="CanvasLayer/ExamHUD" node_paths=PackedStringArray("car")]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 186.0
+offset_bottom = 186.0
+script = ExtResource("7_radar")
+car = NodePath("../../../PlayerCar")
+
+[node name="TouchDriveOverlay" type="Control" parent="CanvasLayer/ExamHUD" node_paths=PackedStringArray("car")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("8_touch")
+car = NodePath("../../../PlayerCar")
+
+[node name="BottomLeftPanel" type="PanelContainer" parent="CanvasLayer/ExamHUD"]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -208.0
+offset_right = 445.0
+offset_bottom = -16.0
+grow_vertical = 0
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/ExamHUD/BottomLeftPanel"]
+layout_mode = 2
+
+[node name="SpeedLabel" type="Label" parent="CanvasLayer/ExamHUD/BottomLeftPanel/VBox"]
+layout_mode = 2
+text = "0 км/ч"
+
+[node name="SpeedLimitLabel" type="Label" parent="CanvasLayer/ExamHUD/BottomLeftPanel/VBox"]
+layout_mode = 2
+text = "Лимит: 60 км/ч"
+
+[node name="GearLabel" type="Label" parent="CanvasLayer/ExamHUD/BottomLeftPanel/VBox"]
+layout_mode = 2
+text = "АКПП: D1 | РУЧНИК [P]"
+
+[node name="RpmLabel" type="Label" parent="CanvasLayer/ExamHUD/BottomLeftPanel/VBox"]
+layout_mode = 2
+text = "ДВС: 820 об/мин"
+
+[node name="BlinkersLabel" type="Label" parent="CanvasLayer/ExamHUD/BottomLeftPanel/VBox"]
+layout_mode = 2
+text = "Поворотники: ◁ [Q]   [E] ▷"
+
+[node name="LightsLabel" type="Label" parent="CanvasLayer/ExamHUD/BottomLeftPanel/VBox"]
+layout_mode = 2
+text = "Фары [L/K]: ВЫКЛ (!)"
+
+[node name="SystemsLabel" type="Label" parent="CanvasLayer/ExamHUD/BottomLeftPanel/VBox"]
+layout_mode = 2
+text = "Ремень[B]: НЕТ! | Дворн.[X]: ВЫКЛ | Лимит[U]: Выкл"
+
+[node name="BottomRightHelp" type="PanelContainer" parent="CanvasLayer/ExamHUD"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -415.0
+offset_top = -172.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="HelpLabel" type="Label" parent="CanvasLayer/ExamHUD/BottomRightHelp"]
+layout_mode = 2
+text = "Управление (v8.0):
+[W/S] Газ/Тормоз | [A/D] Руль | [Space] Ручник
+[B] Ремень | [Q/E] Поворот | [Z] Аварийка | [H] Сигнал
+[L/K] Фары | [X] Дворники | [U] Лимит 40/60
+[R/F] КПП | [C] Камера | [M] Зеркало | [V] 3D-повтор
+[F3] Диагностика | [Backspace] Сброс | [Esc] Меню"
+
+[node name="ViolationPopup" type="PanelContainer" parent="CanvasLayer/ExamHUD"]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -290.0
+offset_top = 172.0
+offset_right = 290.0
+offset_bottom = 246.0
+grow_horizontal = 2
+
+[node name="ViolationText" type="Label" parent="CanvasLayer/ExamHUD/ViolationPopup"]
+layout_mode = 2
+text = "НАРУШЕНИЕ ПДД РК"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="TheoryQuizPanel" parent="CanvasLayer/ExamHUD" instance=ExtResource("9_quiz")]
+layout_mode = 1
+
+[node name="ResultPanel" type="PanelContainer" parent="CanvasLayer/ExamHUD"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -185.0
+offset_right = 300.0
+offset_bottom = 185.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/ExamHUD/ResultPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ResultTitle" type="Label" parent="CanvasLayer/ExamHUD/ResultPanel/VBox"]
+layout_mode = 2
+text = "РЕЗУЛЬТАТ ЭКЗАМЕНА"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="RestartButton" type="Button" parent="CanvasLayer/ExamHUD/ResultPanel/VBox"]
+layout_mode = 2
+text = "Начать заново"
+
+[node name="ReplayResultButton" type="Button" parent="CanvasLayer/ExamHUD/ResultPanel/VBox"]
+visible = false
+layout_mode = 2
+text = "🎥 3D-видеоразбор нарушений («Сергек»)"
+
+[node name="DashboardButton" type="Button" parent="CanvasLayer/ExamHUD/ResultPanel/VBox"]
+layout_mode = 2
+text = "Открыть протокол в кабинете инструктора (CSV / PDF)"
+
+[node name="MenuButton" type="Button" parent="CanvasLayer/ExamHUD/ResultPanel/VBox"]
+layout_mode = 2
+text = "Вернуться в главное меню"
+
+[node name="TutorialPanel" type="PanelContainer" parent="CanvasLayer/ExamHUD"]
+visible = false
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 16.0
+offset_top = -135.0
+offset_right = 376.0
+offset_bottom = 115.0
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="CanvasLayer/ExamHUD/TutorialPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/ExamHUD/TutorialPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StepTitle" type="Label" parent="CanvasLayer/ExamHUD/TutorialPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "УРОК 1 ИЗ 10"
+autowrap_mode = 2
+
+[node name="KeyBadge" type="Label" parent="CanvasLayer/ExamHUD/TutorialPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.25, 0.96, 0.45, 1)
+theme_override_font_sizes/font_size = 16
+text = "▶ ДЕЙСТВИЕ: [L]"
+
+[node name="StepDesc" type="Label" parent="CanvasLayer/ExamHUD/TutorialPanel/Margin/VBox"]
+layout_mode = 2
+text = "Инструкция к шагу..."
+autowrap_mode = 2
+
+[node name="StepProgress" type="ProgressBar" parent="CanvasLayer/ExamHUD/TutorialPanel/Margin/VBox"]
+layout_mode = 2
+max_value = 100.0
+value = 0.0
+
+[node name="SkipBtn" type="Button" parent="CanvasLayer/ExamHUD/TutorialPanel/Margin/VBox"]
+layout_mode = 2
+text = "Пропустить этот шаг →"
+
+[node name="ReplayPanel" type="PanelContainer" parent="CanvasLayer/ExamHUD"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -390.0
+offset_top = -175.0
+offset_right = 390.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Margin" type="MarginContainer" parent="CanvasLayer/ExamHUD/ReplayPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/ExamHUD/ReplayPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ReplayHeader" type="Label" parent="CanvasLayer/ExamHUD/ReplayPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "🎥 ВИДЕОРАЗБОР «СЕРГЕК»"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ReplayTimeline" type="HSlider" parent="CanvasLayer/ExamHUD/ReplayPanel/Margin/VBox"]
+layout_mode = 2
+max_value = 1.0
+step = 0.01
+
+[node name="ReplayStatus" type="Label" parent="CanvasLayer/ExamHUD/ReplayPanel/Margin/VBox"]
+layout_mode = 2
+text = "Время: 0.0 / 7.0 сек"
+horizontal_alignment = 1
+
+[node name="Controls" type="HBoxContainer" parent="CanvasLayer/ExamHUD/ReplayPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PrevBtn" type="Button" parent="CanvasLayer/ExamHUD/ReplayPanel/Margin/VBox/Controls"]
+layout_mode = 2
+text = "◀ Пред."
+
+[node name="PlayBtn" type="Button" parent="CanvasLayer/ExamHUD/ReplayPanel/Margin/VBox/Controls"]
+layout_mode = 2
+text = "⏸ Пауза"
+
+[node name="SlowBtn" type="Button" parent="CanvasLayer/ExamHUD/ReplayPanel/Margin/VBox/Controls"]
+layout_mode = 2
+text = "Скорость: 1.0x"
+
+[node name="CamBtn" type="Button" parent="CanvasLayer/ExamHUD/ReplayPanel/Margin/VBox/Controls"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Ракурс: Камера «Сергек»"
+
+[node name="NextBtn" type="Button" parent="CanvasLayer/ExamHUD/ReplayPanel/Margin/VBox/Controls"]
+layout_mode = 2
+text = "След. ▶"
+
+[node name="CloseBtn" type="Button" parent="CanvasLayer/ExamHUD/ReplayPanel/Margin/VBox/Controls"]
+layout_mode = 2
+text = "✕ Выйти"
+
+[node name="DiagnosticsPanel" type="PanelContainer" parent="CanvasLayer/ExamHUD"]
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -345.0
+offset_top = 100.0
+offset_right = -16.0
+offset_bottom = 225.0
+grow_horizontal = 0
+
+[node name="DiagLabel" type="Label" parent="CanvasLayer/ExamHUD/DiagnosticsPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "[F3] ДИАГНОСТИКА..."

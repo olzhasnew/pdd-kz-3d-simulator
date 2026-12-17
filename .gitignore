@@ -1,0 +1,25 @@
+# Godot 4+ specific ignores
+.godot/
+*.translation
+
+# Imported textures and caches
+.import/
+
+# Exported builds & binaries (keep folder structure via .gitkeep)
+builds/windows/*.exe
+builds/windows/*.pck
+builds/windows/*.console.exe
+builds/android/*.apk
+builds/android/*.aab
+builds/android/*.idsig
+
+# Android / Signing secrets — NEVER commit to GitHub!
+*.keystore
+*.jks
+android/build/
+
+# OS & Editor junk
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak

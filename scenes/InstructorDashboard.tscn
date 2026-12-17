@@ -1,0 +1,111 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/InstructorDashboard.gd" id="1_dash"]
+[ext_resource type="Script" path="res://scripts/ui/ViolationMapControl.gd" id="2_vmap"]
+
+[node name="InstructorDashboard" type="Control" node_paths=PackedStringArray("sessions_list", "details_label", "status_label", "violation_map", "export_csv_btn", "export_pdf_btn", "back_btn")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_dash")
+sessions_list = NodePath("Margin/MainVBox/BodyHBox/LeftBox/SessionsList")
+details_label = NodePath("Margin/MainVBox/BodyHBox/MidScroll/DetailsLabel")
+status_label = NodePath("Margin/MainVBox/StatusLabel")
+violation_map = NodePath("Margin/MainVBox/BodyHBox/RightBox/ViolationMapControl")
+export_csv_btn = NodePath("Margin/MainVBox/ActionsRow/ExportCsvBtn")
+export_pdf_btn = NodePath("Margin/MainVBox/ActionsRow/ExportPdfBtn")
+back_btn = NodePath("Margin/MainVBox/ActionsRow/BackBtn")
+
+[node name="Bg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.07, 0.1, 0.15, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 18
+
+[node name="MainVBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="Label" parent="Margin/MainVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "КАБИНЕТ ИНСТРУКТОРА АВТОШКОЛЫ РК (B2B ПРОТОКОЛЫ, КАРТА ОШИБОК, ЭКСПОРТ CSV / PDF)"
+
+[node name="BodyHBox" type="HBoxContainer" parent="Margin/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="LeftBox" type="VBoxContainer" parent="Margin/MainVBox/BodyHBox"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="LeftTitle" type="Label" parent="Margin/MainVBox/BodyHBox/LeftBox"]
+layout_mode = 2
+text = "История заездов курсантов:"
+
+[node name="SessionsList" type="ItemList" parent="Margin/MainVBox/BodyHBox/LeftBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="MidScroll" type="ScrollContainer" parent="Margin/MainVBox/BodyHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DetailsLabel" type="Label" parent="Margin/MainVBox/BodyHBox/MidScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Выберите заезд..."
+autowrap_mode = 2
+
+[node name="RightBox" type="VBoxContainer" parent="Margin/MainVBox/BodyHBox"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+
+[node name="MapTitle" type="Label" parent="Margin/MainVBox/BodyHBox/RightBox"]
+layout_mode = 2
+text = "Карта координат нарушений (Город + Автодром):"
+
+[node name="ViolationMapControl" type="Control" parent="Margin/MainVBox/BodyHBox/RightBox"]
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("2_vmap")
+
+[node name="ActionsRow" type="HBoxContainer" parent="Margin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ExportCsvBtn" type="Button" parent="Margin/MainVBox/ActionsRow"]
+layout_mode = 2
+text = "Экспорт в CSV (Excel / 1С автошколы)"
+
+[node name="ExportPdfBtn" type="Button" parent="Margin/MainVBox/ActionsRow"]
+layout_mode = 2
+text = "Печатный протокол экзамена (PDF / HTML)"
+
+[node name="BackBtn" type="Button" parent="Margin/MainVBox/ActionsRow"]
+layout_mode = 2
+text = "Вернуться в главное меню"
+
+[node name="StatusLabel" type="Label" parent="Margin/MainVBox"]
+layout_mode = 2
+text = ""
+autowrap_mode = 2

@@ -1,0 +1,483 @@
+class_name ExamHUD
+extends Control
+
+@export var car: PlayerCarController
+@export var telemetry: CarTelemetry
+@export var instructor: DrivingInstructor
+@export var tutorial_director: TutorialDirector
+@export var replay_recorder: ViolationReplayRecorder
+@export var mirror_container: Control
+@export var mirror_camera: Camera3D
+@export var mirror_label: Label
+@export var theory_quiz_panel: TheoryQuizPanel
+
+@export var speed_label: Label
+@export var speed_limit_label: Label
+@export var gear_label: Label
+@export var rpm_label: Label
+@export var blinkers_label: Label
+@export var lights_label: Label
+@export var systems_label: Label
+@export var diagnostics_panel: PanelContainer
+@export var diagnostics_label: Label
+@export var slope_parking_label: Label
+@export var points_label: Label
+@export var maneuvers_label: Label
+@export var instructor_label: Label
+@export var violation_popup: PanelContainer
+@export var violation_text: Label
+@export var result_panel: PanelContainer
+@export var result_title: Label
+@export var restart_button: Button
+@export var replay_result_button: Button
+@export var dashboard_button: Button
+@export var menu_button: Button
+
+# Карточка интерактивного обучения с нуля (v7.0)
+@export var tutorial_panel: PanelContainer
+@export var tutorial_step_title: Label
+@export var tutorial_key_badge: Label
+@export var tutorial_desc: Label
+@export var tutorial_progress: ProgressBar
+@export var tutorial_skip_btn: Button
+
+# Панель 3D-видеоразбора нарушений «Сергек» (v7.0)
+@export var replay_panel: PanelContainer
+@export var replay_header: Label
+@export var replay_timeline: HSlider
+@export var replay_status_label: Label
+@export var replay_prev_btn: Button
+@export var replay_play_btn: Button
+@export var replay_slow_btn: Button
+@export var replay_cam_btn: Button
+@export var replay_next_btn: Button
+@export var replay_close_btn: Button
+
+var _popup_timer: float = 0.0
+var _updating_slider: bool = false
+
+func _ready() -> void:
+	if violation_popup: violation_popup.visible = false
+	if result_panel: result_panel.visible = false
+	if tutorial_panel: tutorial_panel.visible = (GameSettings.current_mode == GameSettings.GameMode.BEGINNER_TUTORIAL)
+	if replay_panel: replay_panel.visible = false
+	if diagnostics_panel: diagnostics_panel.visible = GameSettings.show_diagnostics
+
+	if instructor_label:
+		match GameSettings.current_mode:
+			GameSettings.GameMode.BEGINNER_TUTORIAL:
+				instructor_label.text = "Школа вождения с нуля: следуйте пошаговым подсказкам на карточке обучения (ошибки не прерывают урок)"
+			GameSettings.GameMode.AUTODROME_EXAM:
+				instructor_label.text = "Инструктор (Автодром): Выполните 4 упражнения — Эстакада, Змейка, Гараж и Параллельная парковка"
+			GameSettings.GameMode.DOSTYK_HILL_DRILL:
+				instructor_label.text = "Подъем по пр. Достык (Медеу): Остановитесь на склоне и поднимитесь без отката > 30 см ([Backspace] — повтор)"
+			GameSettings.GameMode.PARALLEL_PARKING_DRILL:
+				instructor_label.text = "Параллельная парковка (ул. Сатпаева): Вкл. правый поворотник [E], заезд задним ходом [F], бордюр ≤ 40 см"
+			GameSettings.GameMode.REGULATOR_DRILL:
+				instructor_label.text = "Регулировщик (Абылай хана / Гоголя): Следите за положением корпуса и жезла (Раздел 5, п. 10 ПДД РК)!"
+			GameSettings.GameMode.RAILWAY_DRILL:
+				instructor_label.text = "Ж/Д переезд Алматы-2 (Раздел 15 ПДД РК): Остановитесь на красный сигнал, пропустите поезд КТЖ и езжайте на БЕЛО-ЛУННЫЙ!"
+			_:
+				var active_route := CustomRouteManager.get_active_route()
+				var route_tag := (" • Маршрут: " + str(active_route.get("name", ""))) if not active_route.is_empty() else ""
+				instructor_label.text = "Алматы (пр. Абылай хана%s): Снимите ручник [Space], вкл. ближний свет [L] и начинайте движение" % route_tag
+
+	PddManager.violation_recorded.connect(_on_violation_recorded)
+	PddManager.points_updated.connect(_on_points_updated)
+	PddManager.exam_failed.connect(_on_exam_failed)
+	ProgressManager.exam_passed.connect(_on_exam_passed)
+	ProgressManager.progress_updated.connect(_on_progress_updated)
+
+	if instructor:
+		instructor.instruction_issued.connect(_on_instruction_issued)
+
+	# Подключаем Интерактивное обучение с нуля
+	if tutorial_director:
+		tutorial_director.step_updated.connect(_on_tutorial_step_updated)
+		tutorial_director.tip_message.connect(_on_tutorial_tip)
+		tutorial_director.tutorial_finished.connect(func(): if tutorial_panel: tutorial_panel.visible = false)
+	if tutorial_skip_btn and tutorial_director:
+		tutorial_skip_btn.pressed.connect(func(): tutorial_director.skip_current_step())
+
+	# Подключаем Видеорегистратор нарушений «Сергек»
+	if replay_recorder:
+		replay_recorder.replay_started.connect(_on_replay_started)
+		replay_recorder.replay_frame_updated.connect(_on_replay_frame_updated)
+		replay_recorder.replay_ended.connect(_on_replay_ended)
+	if replay_prev_btn and replay_recorder:
+		replay_prev_btn.pressed.connect(func(): replay_recorder.switch_clip(-1))
+	if replay_next_btn and replay_recorder:
+		replay_next_btn.pressed.connect(func(): replay_recorder.switch_clip(1))
+	if replay_play_btn and replay_recorder:
+		replay_play_btn.pressed.connect(func():
+			var paused := replay_recorder.toggle_pause()
+			replay_play_btn.text = "▶ Пуск" if paused else "⏸ Пауза"
+		)
+	if replay_slow_btn and replay_recorder:
+		replay_slow_btn.pressed.connect(func():
+			var spd := replay_recorder.toggle_slow_motion()
+			replay_slow_btn.text = "Скорость: 0.5x" if spd < 0.75 else "Скорость: 1.0x"
+		)
+	if replay_cam_btn and replay_recorder:
+		replay_cam_btn.pressed.connect(func():
+			var cam_lbl := replay_recorder.cycle_replay_camera()
+			replay_cam_btn.text = "Ракурс: " + cam_lbl
+		)
+	if replay_close_btn and replay_recorder:
+		replay_close_btn.pressed.connect(func(): replay_recorder.stop_replay())
+	if replay_timeline and replay_recorder:
+		replay_timeline.value_changed.connect(func(v: float):
+			if not _updating_slider:
+				replay_recorder.seek_normalized(v)
+		)
+
+	if restart_button: restart_button.pressed.connect(_on_restart_pressed)
+	if replay_result_button: replay_result_button.pressed.connect(_on_open_replay_pressed)
+	if dashboard_button: dashboard_button.pressed.connect(_on_dashboard_pressed)
+	if menu_button: menu_button.pressed.connect(_on_menu_pressed)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("open_replay") and replay_recorder and not PddManager.is_paused_for_quiz:
+		if replay_recorder.is_playing_replay:
+			replay_recorder.stop_replay()
+		elif replay_recorder.has_clips():
+			if result_panel: result_panel.visible = false
+			replay_recorder.start_replay(-1)
+		else:
+			if violation_text and violation_popup:
+				violation_text.text = "ВИДЕОРЕГИСТРАТОР «СЕРГЕК»: нарушений пока нет — клипы повтора появятся после первого замечания."
+				violation_popup.visible = true
+				_popup_timer = 3.5
+
+func _process(delta: float) -> void:
+	if not PddManager.is_in_replay:
+		_update_smart_mirror()
+
+	if telemetry and speed_label:
+		var cam_name := car.smooth_camera.get_mode_name() if (car and car.smooth_camera) else ""
+		speed_label.text = "%d км/ч  |  Камера [C]: %s" % [int(telemetry.speed_kmh), cam_name]
+
+	if telemetry and speed_limit_label:
+		if GameSettings.current_mode == GameSettings.GameMode.BEGINNER_TUTORIAL:
+			speed_limit_label.text = "Учебная площадка (Обучение с нуля)"
+		elif GameSettings.current_mode == GameSettings.GameMode.AUTODROME_EXAM:
+			speed_limit_label.text = "Автодром СпецЦОН (макс. 20 км/ч)"
+		elif telemetry.current_lane:
+			var limit := int(telemetry.current_lane.speed_limit_kmh)
+			var bus_tag := " [BUS LANE!]" if telemetry.current_lane.is_bus_lane_restricted_now() else ""
+			speed_limit_label.text = "%s • %d км/ч%s" % [telemetry.current_lane.street_name, limit, bus_tag]
+		else:
+			speed_limit_label.text = "Алматы • Перекресток (60 км/ч)"
+
+	if car and gear_label:
+		var mode_str := "АКПП" if car.transmission == PlayerCarController.TransmissionType.AUTOMATIC else "МКПП"
+		var gear_str := ""
+		if car.current_gear == -1:
+			gear_str = "R"
+		elif car.current_gear == 0:
+			gear_str = "N"
+		elif car.transmission == PlayerCarController.TransmissionType.AUTOMATIC:
+			gear_str = "D%d" % car.auto_display_gear
+		else:
+			gear_str = str(car.current_gear)
+		var hb_str := " | РУЧНИК [P]" if car.handbrake_engaged else ""
+		gear_label.text = "%s: %s%s" % [mode_str, gear_str, hb_str]
+
+	if car and rpm_label:
+		var bar_count := clampi(int(car.current_rpm / 600.0), 0, 11)
+		var bar := "▮".repeat(bar_count) + "▯".repeat(11 - bar_count)
+		var shift_tip := "  [▲ ПЕРЕДАЧА R!]" if car.high_rpm_shift_hint else ""
+		var engine_str := "%d об/мин" % int(car.current_rpm) if car.engine_running else "ЗАГЛОХ [R/F]"
+		rpm_label.text = "ДВС: %s %s%s" % [engine_str, bar, shift_tip]
+
+	if car and lights_label:
+		if car.high_beam_on:
+			lights_label.text = "Фары [L/K]: ДАЛЬНИЙ СВЕТ (Осторожно п.19.2!)"
+		elif car.headlights_on:
+			lights_label.text = "Фары [L/K]: Ближний свет ВКЛ"
+		else:
+			lights_label.text = "Фары [L/K]: ВЫКЛ (%s)" % ("ОБЯЗАТЕЛЬНО НОЧЬЮ!" if GameSettings.is_dark_time() else "п.19.5!")
+
+	if telemetry and blinkers_label:
+		if car and car.hazard_lights_on:
+			blinkers_label.text = "⚠ АВАРИЙКА [Z]: ВКЛ   ◀  ▶"
+		else:
+			var left := "◀ [Q]" if telemetry.left_blinker else "◁ [Q]"
+			var right := "[E] ▶" if telemetry.right_blinker else "[E] ▷"
+			var auto_tag := " (Авто)" if GameSettings.auto_cancel_blinkers else " (Ручн.)"
+			blinkers_label.text = "Поворотники%s: %s   %s" % [auto_tag, left, right]
+
+	if car and systems_label:
+		var belt := "Ремень[B]: ОК" if car.seatbelt_fastened else "Ремень[B]: НЕТ!"
+		var wip := "Дворн.[X]: " + car.get_wiper_mode_name()
+		var lim := ("Лимит[U]: %d" % car.speed_limiter_kmh) if car.speed_limiter_kmh > 0 else "Лимит[U]: Выкл"
+		var abs_tag := " | ABS!" if car.abs_active else ""
+		systems_label.text = "%s | %s | %s%s" % [belt, wip, lim, abs_tag]
+
+	_update_diagnostics_overlay()
+
+	_update_slope_and_parking_hint()
+
+	if _popup_timer > 0.0:
+		_popup_timer -= delta
+		if _popup_timer <= 0.0 and violation_popup:
+			violation_popup.visible = false
+
+func _on_tutorial_step_updated(step_num: int, total: int, title: String, key_hint: String, desc: String, progress_01: float) -> void:
+	if tutorial_panel: tutorial_panel.visible = true
+	if tutorial_step_title: tutorial_step_title.text = "УРОК %d ИЗ %d • %s" % [step_num, total, title]
+	if tutorial_key_badge: tutorial_key_badge.text = "▶ ДЕЙСТВИЕ: %s" % key_hint
+	if tutorial_desc: tutorial_desc.text = desc
+	if tutorial_progress: tutorial_progress.value = progress_01 * 100.0
+
+func _on_tutorial_tip(text: String) -> void:
+	if violation_text and violation_popup:
+		violation_text.text = "ПОДСКАЗКА ИНСТРУКТОРА:\n%s" % text
+		violation_popup.visible = true
+		_popup_timer = 4.0
+
+func _on_replay_started(clip: Dictionary, clip_idx: int, total_clips: int, _dur: float) -> void:
+	if replay_panel: replay_panel.visible = true
+	if mirror_container: mirror_container.visible = false
+	if replay_header:
+		replay_header.text = "🎥 ВИДЕОРАЗБОР «СЕРГЕК» (%d / %d) • %s (+%d б.)\n%s" % [
+			clip_idx + 1, total_clips, clip.get("article", ""), int(clip.get("points", 0)), clip.get("description", "")
+		]
+	if replay_play_btn: replay_play_btn.text = "⏸ Пауза"
+	if replay_slow_btn: replay_slow_btn.text = "Скорость: 1.0x"
+
+func _on_replay_frame_updated(cur_sec: float, dur_sec: float, speed_kmh: float, is_moment: bool) -> void:
+	if replay_timeline:
+		_updating_slider = true
+		replay_timeline.value = clampf(cur_sec / maxf(0.1, dur_sec), 0.0, 1.0)
+		_updating_slider = false
+	if replay_status_label:
+		var badge := "  🔴 [МОМЕНТ ФИКСАЦИИ НАРУШЕНИЯ]" if is_moment else ""
+		replay_status_label.text = "Время: %.1f / %.1f сек  |  Скорость ТС: %d км/ч%s" % [cur_sec, dur_sec, int(speed_kmh), badge]
+
+func _on_replay_ended() -> void:
+	if replay_panel: replay_panel.visible = false
+	if diagnostics_panel: diagnostics_panel.visible = GameSettings.show_diagnostics
+
+func _on_open_replay_pressed() -> void:
+	if replay_recorder and replay_recorder.has_clips():
+		if result_panel: result_panel.visible = false
+		replay_recorder.start_replay(0)
+
+func _update_smart_mirror() -> void:
+	if not mirror_container or not mirror_camera or not car:
+		return
+
+	var mode := GameSettings.mirror_mode
+	if mode == GameSettings.MirrorMode.OFF:
+		mirror_container.visible = false
+		if mirror_label:
+			mirror_label.text = "Зеркало [M]: Выкл"
+		return
+
+	mirror_container.visible = true
+	var effective := mode
+	var auto_suffix := ""
+
+	if mode == GameSettings.MirrorMode.AUTO_SMART:
+		if car.current_gear == -1:
+			effective = GameSettings.MirrorMode.RIGHT_CURB
+			auto_suffix = " → Правый бордюр (R)"
+		elif telemetry and telemetry.left_blinker and telemetry.speed_kmh > 4.0:
+			effective = GameSettings.MirrorMode.LEFT_SIDE
+			auto_suffix = " → Левая слепая зона"
+		elif telemetry and telemetry.right_blinker and telemetry.speed_kmh > 4.0:
+			effective = GameSettings.MirrorMode.RIGHT_CURB
+			auto_suffix = " → Правая слепая зона"
+		else:
+			effective = GameSettings.MirrorMode.REAR_CENTER
+			auto_suffix = " → Салонное заднее"
+
+	if mirror_label:
+		mirror_label.text = "Зеркало [M]: %s%s" % [GameSettings.get_mirror_mode_name(mode), auto_suffix]
+
+	var fwd := car.global_transform.basis.z.normalized()
+	var right_vec := -car.global_transform.basis.x.normalized()
+	var origin: Vector3
+	var target: Vector3
+
+	match effective:
+		GameSettings.MirrorMode.RIGHT_CURB:
+			origin = car.global_position + right_vec * 1.02 + Vector3.UP * 1.05 + fwd * 0.55
+			var dip := -1.85 if car.current_gear == -1 else -0.55
+			target = origin - fwd * 10.0 + right_vec * 0.65 + Vector3.UP * dip
+			mirror_camera.fov = 62.0
+		GameSettings.MirrorMode.LEFT_SIDE:
+			origin = car.global_position - right_vec * 1.02 + Vector3.UP * 1.05 + fwd * 0.55
+			target = origin - fwd * 14.0 - right_vec * 2.2 + Vector3.DOWN * 0.45
+			mirror_camera.fov = 66.0
+		_:
+			origin = car.global_position + Vector3.UP * 1.45 - fwd * 0.5
+			target = origin - fwd * 16.0 + Vector3.DOWN * 0.45
+			mirror_camera.fov = 65.0
+
+	mirror_camera.global_position = origin
+	mirror_camera.look_at(target, Vector3.UP)
+
+func _update_slope_and_parking_hint() -> void:
+	if not slope_parking_label or not car or PddManager.is_in_replay:
+		if slope_parking_label: slope_parking_label.visible = false
+		return
+
+	if car.horn_feedback_text != "":
+		slope_parking_label.text = car.horn_feedback_text
+		slope_parking_label.visible = true
+		return
+
+	if car.is_tailgating_warning:
+		slope_parking_label.text = "⚠ ОПАСНАЯ ДИСТАНЦИЯ (п. 9.10 ПДД РК): %.1f м (%.1f сек) — увеличьте интервал!" % [car.front_obstacle_dist_m, car.front_headway_sec]
+		slope_parking_label.visible = true
+		return
+
+	if car.is_on_black_ice:
+		slope_parking_label.text = "⚠ ВНИМАНИЕ: ЧЕРНЫЙ ГОЛОЛЕД! Сцепление шин снижено — избегайте резкого торможения!"
+		slope_parking_label.visible = true
+		return
+
+	for node in get_tree().get_nodes_in_group("emergency_vehicles"):
+		var ev := node as Node3D
+		if ev and ev.global_position.distance_to(car.global_position) < 34.0:
+			slope_parking_label.text = "🚨 ПРИБЛИЖАЕТСЯ СПЕЦТРАНСПОРТ С МИГАЛКАМИ — УСТУПИТЕ ДОРОГУ (п. 3.2 ПДД РК)!"
+			slope_parking_label.visible = true
+			return
+
+	# Проверка приближения к Ж/Д переезду (Раздел 15 ПДД РК)
+	if GameSettings.show_parking_guides or GameSettings.current_mode == GameSettings.GameMode.RAILWAY_DRILL:
+		for node in get_tree().get_nodes_in_group("railway_crossings"):
+			var rc := node as RailwayCrossing3D
+			if rc and rc.global_position.distance_to(car.global_position) < 52.0:
+				slope_parking_label.text = rc.get_human_hint()
+				slope_parking_label.visible = true
+				return
+
+	# Проверка приближения к 3D-регулировщику полиции РК (подсказка жеста при включенных 3D-подсказках или в тренировке)
+	if GameSettings.show_parking_guides or GameSettings.current_mode == GameSettings.GameMode.REGULATOR_DRILL:
+		for node in get_tree().get_nodes_in_group("traffic_regulators"):
+			var reg := node as TrafficRegulator3D
+			if reg and reg.global_position.distance_to(car.global_position) < 48.0:
+				var car_fwd := car.global_transform.basis.z.normalized()
+				slope_parking_label.text = reg.get_human_hint_for_approach(car_fwd)
+				slope_parking_label.visible = true
+				return
+
+	if GameSettings.show_parking_guides:
+		for node in get_tree().get_nodes_in_group("parking_zones"):
+			var pz := node as ParallelParkingTrigger
+			if pz:
+				var hint := pz.get_live_hint_text()
+				if hint != "":
+					slope_parking_label.text = hint
+					slope_parking_label.visible = true
+					return
+
+	if absf(car.current_slope_deg) > 2.5:
+		slope_parking_label.text = "Уклон: %+.1f° | Откат: %d см (допуск ≤ 30 см)" % [car.current_slope_deg, car.live_rollback_cm]
+		slope_parking_label.visible = true
+		return
+
+	slope_parking_label.visible = false
+
+func _on_points_updated(total_points: int) -> void:
+	if points_label:
+		if GameSettings.current_mode == GameSettings.GameMode.BEGINNER_TUTORIAL:
+			points_label.text = "Режим обучения (Без вылета)"
+		elif GameSettings.current_mode == GameSettings.GameMode.FREE_DRIVE:
+			points_label.text = "Ошибок зафиксировано: %d" % PddManager.violation_log.size()
+		else:
+			points_label.text = "Штрафные баллы: %d / %d" % [total_points, PddManager.MAX_PENALTY_POINTS]
+
+func _on_violation_recorded(code: String, article: String, description: String, points: int, _total_points: int) -> void:
+	if violation_text and violation_popup:
+		violation_text.text = "НАРУШЕНИЕ ПДД РК (%s)  +%d баллов  [Нажмите V для 3D-повтора]\n%s" % [article, points, description]
+		violation_popup.visible = true
+		_popup_timer = 5.5
+
+	if GameSettings.theory_quiz_on_violation and PddManager.is_exam_active 		and GameSettings.current_mode != GameSettings.GameMode.BEGINNER_TUTORIAL 		and points < TrafficViolation.Severity.CRITICAL and theory_quiz_panel:
+		theory_quiz_panel.open_for_violation(code, points)
+
+func _on_progress_updated(completed: int, required: int, task_label: String) -> void:
+	if maneuvers_label:
+		if GameSettings.current_mode == GameSettings.GameMode.FREE_DRIVE:
+			maneuvers_label.text = "Режим: Свободная практика"
+		else:
+			maneuvers_label.text = "%s: %d / %d" % [task_label, completed, required]
+
+func _on_instruction_issued(text_ru: String, text_kk: String, _dir: int) -> void:
+	if instructor_label:
+		instructor_label.text = "Инструктор: %s\n(%s)" % [text_ru, text_kk]
+
+func _on_exam_failed(reason: String) -> void:
+	if result_title and result_panel:
+		result_title.text = "ЭКЗАМЕН НЕ СДАН\nПричина: %s\n\n%s" % [
+			reason,
+			_format_violation_report()
+		]
+		if replay_result_button:
+			replay_result_button.visible = (replay_recorder != null and replay_recorder.has_clips())
+		result_panel.visible = true
+
+func _on_exam_passed(tasks: int, points: int) -> void:
+	if result_title and result_panel:
+		var title := "КУРС «ОБУЧЕНИЕ С НУЛЯ» ПРОЙДЕН!" if GameSettings.current_mode == GameSettings.GameMode.BEGINNER_TUTORIAL else "ЭКЗАМЕН СДАН!"
+		result_title.text = "%s\nВыполнено заданий: %d | Штрафные баллы: %d / 100\n\n%s" % [
+			title,
+			tasks,
+			points,
+			_format_violation_report()
+		]
+		if replay_result_button:
+			replay_result_button.visible = (replay_recorder != null and replay_recorder.has_clips())
+		result_panel.visible = true
+
+func _format_violation_report() -> String:
+	if PddManager.violation_log.is_empty():
+		return "Замечаний нет. Штрафы КоАП РК: 0 ₸. Отличное вождение!"
+	var fine_sum := FineCalculatorKZ.sum_violations_kzt(PddManager.violation_log)
+	var lines: PackedStringArray = [
+		"Штрафы КоАП РК: %d МРП = %s (со скидкой 50%%: %s)" % [
+			int(fine_sum["mrp"]),
+			FineCalculatorKZ.format_kzt(int(fine_sum["kzt"])),
+			FineCalculatorKZ.format_kzt(int(fine_sum["kzt_50"]))
+		],
+		"Разбор замечаний:"
+	]
+	for entry in PddManager.violation_log:
+		var kzt_lbl := FineCalculatorKZ.format_kzt(int(entry.get("fine_kzt", 0)))
+		lines.append("• [%s] %s (+%d б., %s)" % [entry["article"], entry["description"], entry["points"], kzt_lbl])
+	return "\n".join(lines)
+
+func _update_diagnostics_overlay() -> void:
+	if not diagnostics_panel or not diagnostics_label:
+		return
+	diagnostics_panel.visible = GameSettings.show_diagnostics
+	if not diagnostics_panel.visible:
+		return
+	var fps := Engine.get_frames_per_second()
+	var frame_ms := 1000.0 / maxf(1.0, float(fps))
+	var pos := car.global_position if car else Vector3.ZERO
+	var slip := car.current_tire_slip if car else 0.0
+	var rad_txt := ("%.1f м (%.1f с)" % [car.front_obstacle_dist_m, car.front_headway_sec]) if (car and car.front_obstacle_dist_m < 28.0) else "Свободно (>28 м)"
+	var npc_cnt := get_tree().get_nodes_in_group("pedestrians").size()
+	var bot_cnt := get_tree().get_nodes_in_group("traffic").size()
+	diagnostics_label.text = "[F3] ДИАГНОСТИКА v8.0.1\nFPS: %d (%.1f мс) | Сцепление: %.2f | ABS: %s\nКоорд: X=%.1f Y=%.1f Z=%.1f\nРадар дистанции: %s\nНПС: %d | Трафик: %d | Штрафы: %s" % [
+		fps, frame_ms, slip, ("ВКЛ" if GameSettings.abs_enabled else "ВЫКЛ"),
+		pos.x, pos.y, pos.z, rad_txt, npc_cnt, bot_cnt,
+		FineCalculatorKZ.format_kzt(PddManager.total_fine_kzt)
+	]
+
+func _on_restart_pressed() -> void:
+	DisplayServer.tts_stop()
+	get_tree().reload_current_scene()
+
+func _on_dashboard_pressed() -> void:
+	DisplayServer.tts_stop()
+	get_tree().change_scene_to_file("res://scenes/InstructorDashboard.tscn")
+
+func _on_menu_pressed() -> void:
+	DisplayServer.tts_stop()
+	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")

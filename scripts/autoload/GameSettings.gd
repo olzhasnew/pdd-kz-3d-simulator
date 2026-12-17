@@ -1,0 +1,198 @@
+extends Node
+
+const SETTINGS_PATH := "user://settings.cfg"
+
+enum GameMode {
+	BEGINNER_TUTORIAL,
+	CITY_EXAM,
+	AUTODROME_EXAM,
+	DOSTYK_HILL_DRILL,
+	PARALLEL_PARKING_DRILL,
+	REGULATOR_DRILL,
+	RAILWAY_DRILL,
+	FREE_DRIVE
+}
+
+enum WeatherMode {
+	CLEAR,
+	RAIN,
+	WINTER_ICE
+}
+
+enum SeasonMode {
+	SPRING,
+	SUMMER,
+	AUTUMN,
+	WINTER
+}
+
+enum TrafficDensity {
+	NORMAL,
+	RUSH_HOUR
+}
+
+enum TimeOfDay {
+	MORNING,
+	DAY,
+	DUSK,
+	NIGHT
+}
+
+enum CarModel {
+	CHEVROLET_COBALT,
+	HYUNDAI_ACCENT,
+	TOYOTA_CAMRY
+}
+
+enum MirrorMode {
+	AUTO_SMART,
+	REAR_CENTER,
+	RIGHT_CURB,
+	LEFT_SIDE,
+	OFF
+}
+
+enum GraphicsQuality {
+	LOW,
+	MEDIUM,
+	HIGH
+}
+
+var current_mode: GameMode = GameMode.CITY_EXAM
+var weather_mode: WeatherMode = WeatherMode.CLEAR
+var season_mode: SeasonMode = SeasonMode.SUMMER
+var traffic_density: TrafficDensity = TrafficDensity.NORMAL
+var time_of_day: TimeOfDay = TimeOfDay.DAY
+var selected_car_model: CarModel = CarModel.CHEVROLET_COBALT
+var graphics_quality: GraphicsQuality = GraphicsQuality.MEDIUM
+
+var language: String = "ru"
+var use_manual_transmission: bool = false
+var tts_enabled: bool = true
+var sfx_enabled: bool = true
+var engine_audio_enabled: bool = true
+var auto_cancel_blinkers: bool = true
+var abs_enabled: bool = true
+var show_diagnostics: bool = false
+var mirror_mode: MirrorMode = MirrorMode.AUTO_SMART
+var active_route_id: String = ""
+var show_touch_controls: bool = false
+var theory_quiz_on_violation: bool = true
+var show_parking_guides: bool = true
+var steer_sensitivity: float = 1.0
+var is_rush_hour_bus_lane: bool = true
+var enable_regulator_in_city: bool = true
+var enable_dynamic_overtaking: bool = true
+
+var cadet_name: String = "Курсант СпецЦОН"
+var driving_school_name: String = "Автошкола «Нұр-Жол» (г. Алматы)"
+
+var touch_throttle: float = 0.0
+var touch_brake: float = 0.0
+var touch_steer: float = 0.0
+var touch_clutch: float = 0.0
+
+func _ready() -> void:
+	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		show_touch_controls = true
+		graphics_quality = GraphicsQuality.LOW
+	load_settings()
+
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("profile", "cadet_name", cadet_name)
+	cfg.set_value("profile", "driving_school_name", driving_school_name)
+	cfg.set_value("gameplay", "current_mode", int(current_mode))
+	cfg.set_value("gameplay", "selected_car_model", int(selected_car_model))
+	cfg.set_value("gameplay", "season_mode", int(season_mode))
+	cfg.set_value("gameplay", "weather_mode", int(weather_mode))
+	cfg.set_value("gameplay", "time_of_day", int(time_of_day))
+	cfg.set_value("gameplay", "traffic_density", int(traffic_density))
+	cfg.set_value("gameplay", "active_route_id", active_route_id)
+	cfg.set_value("gameplay", "language", language)
+	cfg.set_value("gameplay", "use_manual_transmission", use_manual_transmission)
+	cfg.set_value("controls", "steer_sensitivity", steer_sensitivity)
+	cfg.set_value("controls", "mirror_mode", int(mirror_mode))
+	cfg.set_value("controls", "auto_cancel_blinkers", auto_cancel_blinkers)
+	cfg.set_value("controls", "abs_enabled", abs_enabled)
+	cfg.set_value("controls", "show_touch_controls", show_touch_controls)
+	cfg.set_value("controls", "theory_quiz_on_violation", theory_quiz_on_violation)
+	cfg.set_value("controls", "show_parking_guides", show_parking_guides)
+	cfg.set_value("audio", "engine_audio_enabled", engine_audio_enabled)
+	cfg.set_value("graphics", "graphics_quality", int(graphics_quality))
+	cfg.save(SETTINGS_PATH)
+
+func load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) != OK:
+		return
+	cadet_name = str(cfg.get_value("profile", "cadet_name", cadet_name))
+	driving_school_name = str(cfg.get_value("profile", "driving_school_name", driving_school_name))
+	current_mode = clampi(int(cfg.get_value("gameplay", "current_mode", int(current_mode))), 0, GameMode.size() - 1) as GameMode
+	selected_car_model = clampi(int(cfg.get_value("gameplay", "selected_car_model", int(selected_car_model))), 0, CarModel.size() - 1) as CarModel
+	season_mode = clampi(int(cfg.get_value("gameplay", "season_mode", int(season_mode))), 0, SeasonMode.size() - 1) as SeasonMode
+	weather_mode = clampi(int(cfg.get_value("gameplay", "weather_mode", int(weather_mode))), 0, WeatherMode.size() - 1) as WeatherMode
+	time_of_day = clampi(int(cfg.get_value("gameplay", "time_of_day", int(time_of_day))), 0, TimeOfDay.size() - 1) as TimeOfDay
+	traffic_density = clampi(int(cfg.get_value("gameplay", "traffic_density", int(traffic_density))), 0, TrafficDensity.size() - 1) as TrafficDensity
+	active_route_id = str(cfg.get_value("gameplay", "active_route_id", active_route_id))
+	language = str(cfg.get_value("gameplay", "language", language))
+	use_manual_transmission = bool(cfg.get_value("gameplay", "use_manual_transmission", use_manual_transmission))
+	steer_sensitivity = clampf(float(cfg.get_value("controls", "steer_sensitivity", steer_sensitivity)), 0.5, 1.8)
+	mirror_mode = clampi(int(cfg.get_value("controls", "mirror_mode", int(mirror_mode))), 0, MirrorMode.size() - 1) as MirrorMode
+	auto_cancel_blinkers = bool(cfg.get_value("controls", "auto_cancel_blinkers", auto_cancel_blinkers))
+	abs_enabled = bool(cfg.get_value("controls", "abs_enabled", abs_enabled))
+	show_touch_controls = bool(cfg.get_value("controls", "show_touch_controls", show_touch_controls))
+	theory_quiz_on_violation = bool(cfg.get_value("controls", "theory_quiz_on_violation", theory_quiz_on_violation))
+	show_parking_guides = bool(cfg.get_value("controls", "show_parking_guides", show_parking_guides))
+	engine_audio_enabled = bool(cfg.get_value("audio", "engine_audio_enabled", engine_audio_enabled))
+	graphics_quality = clampi(int(cfg.get_value("graphics", "graphics_quality", int(graphics_quality))), 0, GraphicsQuality.size() - 1) as GraphicsQuality
+
+func is_dark_time() -> bool:
+	return time_of_day == TimeOfDay.DUSK or time_of_day == TimeOfDay.NIGHT
+
+func is_winter_season() -> bool:
+	return season_mode == SeasonMode.WINTER or weather_mode == WeatherMode.WINTER_ICE
+
+func get_road_friction_slip() -> float:
+	if weather_mode == WeatherMode.WINTER_ICE:
+		return 1.25
+	elif weather_mode == WeatherMode.RAIN:
+		return 2.1
+	elif season_mode == SeasonMode.WINTER:
+		return 2.35
+	return 3.2
+
+func get_time_display_name() -> String:
+	match time_of_day:
+		TimeOfDay.MORNING: return "Утро"
+		TimeOfDay.DUSK: return "Сумерки"
+		TimeOfDay.NIGHT: return "Ночь"
+		_: return "День"
+
+func get_season_display_name() -> String:
+	match season_mode:
+		SeasonMode.SPRING: return "Весна"
+		SeasonMode.AUTUMN: return "Осень"
+		SeasonMode.WINTER: return "Зима"
+		_: return "Лето"
+
+func get_car_display_name() -> String:
+	match selected_car_model:
+		CarModel.HYUNDAI_ACCENT:
+			return "Hyundai Accent (Автошкола)"
+		CarModel.TOYOTA_CAMRY:
+			return "Toyota Camry 70 (Город)"
+		_:
+			return "Chevrolet Cobalt (СпецЦОН РК)"
+
+func get_mirror_mode_name(m: MirrorMode) -> String:
+	match m:
+		MirrorMode.AUTO_SMART: return "АВТО (Умное)"
+		MirrorMode.REAR_CENTER: return "Заднее (Салон)"
+		MirrorMode.RIGHT_CURB: return "Правый бордюр"
+		MirrorMode.LEFT_SIDE: return "Левое боковое"
+		_: return "Выкл"
+
+func speak_instruction(text_ru: String, text_kk: String, clip_id: String = "") -> void:
+	if AudioVoiceManager:
+		AudioVoiceManager.play_instructor_phrase(clip_id, text_ru, text_kk)

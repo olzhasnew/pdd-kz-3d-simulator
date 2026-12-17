@@ -1,0 +1,227 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/MainMenu.gd" id="1_menu"]
+[ext_resource type="PackedScene" path="res://scenes/TheoryQuizPanel.tscn" id="2_quiz"]
+
+[node name="MainMenu" type="Control" node_paths=PackedStringArray("cadet_input", "school_input", "mode_option", "route_option", "car_option", "season_option", "weather_option", "time_option", "traffic_option", "mirror_option", "quality_option", "lang_option", "trans_option", "steer_slider", "steer_value_label", "touch_check", "quiz_on_error_check", "guides_check", "auto_blinker_check", "engine_audio_check", "abs_check", "start_button", "route_editor_button", "theory_button", "dashboard_button", "theory_quiz_panel")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+cadet_input = NodePath("CenterPanel/Margin/VBox/ProfileRow/CadetInput")
+school_input = NodePath("CenterPanel/Margin/VBox/ProfileRow/SchoolInput")
+mode_option = NodePath("CenterPanel/Margin/VBox/ModeOption")
+route_option = NodePath("CenterPanel/Margin/VBox/RouteOption")
+car_option = NodePath("CenterPanel/Margin/VBox/CarOption")
+season_option = NodePath("CenterPanel/Margin/VBox/EnvRow/SeasonOption")
+weather_option = NodePath("CenterPanel/Margin/VBox/EnvRow/WeatherOption")
+time_option = NodePath("CenterPanel/Margin/VBox/EnvRow/TimeOption")
+traffic_option = NodePath("CenterPanel/Margin/VBox/TrafficMirrorRow/TrafficOption")
+mirror_option = NodePath("CenterPanel/Margin/VBox/TrafficMirrorRow/MirrorOption")
+quality_option = NodePath("CenterPanel/Margin/VBox/TechRow/QualityOption")
+lang_option = NodePath("CenterPanel/Margin/VBox/TechRow/LangOption")
+trans_option = NodePath("CenterPanel/Margin/VBox/TechRow/TransOption")
+steer_slider = NodePath("CenterPanel/Margin/VBox/SteerRow/SteerSlider")
+steer_value_label = NodePath("CenterPanel/Margin/VBox/SteerRow/SteerLabel")
+touch_check = NodePath("CenterPanel/Margin/VBox/ChecksRow1/TouchCheck")
+quiz_on_error_check = NodePath("CenterPanel/Margin/VBox/ChecksRow1/QuizCheck")
+guides_check = NodePath("CenterPanel/Margin/VBox/ChecksRow1/GuidesCheck")
+auto_blinker_check = NodePath("CenterPanel/Margin/VBox/ChecksRow2/AutoBlinkerCheck")
+engine_audio_check = NodePath("CenterPanel/Margin/VBox/ChecksRow2/EngineAudioCheck")
+abs_check = NodePath("CenterPanel/Margin/VBox/ChecksRow2/AbsCheck")
+start_button = NodePath("CenterPanel/Margin/VBox/StartButton")
+route_editor_button = NodePath("CenterPanel/Margin/VBox/BottomRow/RouteEditorButton")
+theory_button = NodePath("CenterPanel/Margin/VBox/BottomRow/TheoryButton")
+dashboard_button = NodePath("CenterPanel/Margin/VBox/BottomRow/DashboardButton")
+theory_quiz_panel = NodePath("TheoryQuizPanel")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.12, 0.18, 1)
+
+[node name="CenterPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -435.0
+offset_top = -355.0
+offset_right = 435.0
+offset_bottom = 355.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="CenterPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 14
+
+[node name="VBox" type="VBoxContainer" parent="CenterPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "ПДД РК 3D v8.0.1 Release — Алматы, Сергек 3D, Штрафы КоАП РК и ABS"
+horizontal_alignment = 1
+
+[node name="ProfileRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="CadetInput" type="LineEdit" parent="CenterPanel/Margin/VBox/ProfileRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "ФИО курсанта"
+
+[node name="SchoolInput" type="LineEdit" parent="CenterPanel/Margin/VBox/ProfileRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Название автошколы"
+
+[node name="ModeOption" type="OptionButton" parent="CenterPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="RouteOption" type="OptionButton" parent="CenterPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="CarOption" type="OptionButton" parent="CenterPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="EnvRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SeasonOption" type="OptionButton" parent="CenterPanel/Margin/VBox/EnvRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="WeatherOption" type="OptionButton" parent="CenterPanel/Margin/VBox/EnvRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TimeOption" type="OptionButton" parent="CenterPanel/Margin/VBox/EnvRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TrafficMirrorRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TrafficOption" type="OptionButton" parent="CenterPanel/Margin/VBox/TrafficMirrorRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MirrorOption" type="OptionButton" parent="CenterPanel/Margin/VBox/TrafficMirrorRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TechRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="QualityOption" type="OptionButton" parent="CenterPanel/Margin/VBox/TechRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LangOption" type="OptionButton" parent="CenterPanel/Margin/VBox/TechRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TransOption" type="OptionButton" parent="CenterPanel/Margin/VBox/TechRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SteerRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SteerLabel" type="Label" parent="CenterPanel/Margin/VBox/SteerRow"]
+layout_mode = 2
+text = "Чувствительность руля: 1.0x"
+
+[node name="SteerSlider" type="HSlider" parent="CenterPanel/Margin/VBox/SteerRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.5
+max_value = 1.8
+step = 0.1
+value = 1.0
+
+[node name="ChecksRow1" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TouchCheck" type="CheckBox" parent="CenterPanel/Margin/VBox/ChecksRow1"]
+layout_mode = 2
+text = "Сенсорный UI"
+
+[node name="QuizCheck" type="CheckBox" parent="CenterPanel/Margin/VBox/ChecksRow1"]
+layout_mode = 2
+button_pressed = true
+text = "Билеты ПДД при ошибке"
+
+[node name="GuidesCheck" type="CheckBox" parent="CenterPanel/Margin/VBox/ChecksRow1"]
+layout_mode = 2
+button_pressed = true
+text = "3D-подсказки парковки"
+
+[node name="ChecksRow2" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="AutoBlinkerCheck" type="CheckBox" parent="CenterPanel/Margin/VBox/ChecksRow2"]
+layout_mode = 2
+button_pressed = true
+text = "Автоотключение поворотников после поворота"
+
+[node name="EngineAudioCheck" type="CheckBox" parent="CenterPanel/Margin/VBox/ChecksRow2"]
+layout_mode = 2
+button_pressed = true
+text = "Звук ДВС"
+
+[node name="AbsCheck" type="CheckBox" parent="CenterPanel/Margin/VBox/ChecksRow2"]
+layout_mode = 2
+button_pressed = true
+text = "ABS / ESP (Антиблокировка)"
+
+[node name="StartButton" type="Button" parent="CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "▶ Начать практический заезд"
+
+[node name="BottomRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RouteEditorButton" type="Button" parent="CenterPanel/Margin/VBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Редактор маршрутов"
+
+[node name="TheoryButton" type="Button" parent="CenterPanel/Margin/VBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Билеты ПДД (26 тем)"
+
+[node name="DashboardButton" type="Button" parent="CenterPanel/Margin/VBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Кабинет инструктора (CSV/PDF)"
+
+[node name="TheoryQuizPanel" parent="." instance=ExtResource("2_quiz")]
+layout_mode = 1

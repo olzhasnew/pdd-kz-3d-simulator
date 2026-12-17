@@ -1,0 +1,59 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/TheoryQuizPanel.gd" id="1_quiz"]
+
+[node name="TheoryQuizPanel" type="PanelContainer" node_paths=PackedStringArray("article_label", "question_label", "answers_box", "feedback_label", "continue_button")]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -230.0
+offset_right = 360.0
+offset_bottom = 230.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_quiz")
+article_label = NodePath("Margin/VBox/ArticleLabel")
+question_label = NodePath("Margin/VBox/QuestionLabel")
+answers_box = NodePath("Margin/VBox/AnswersBox")
+feedback_label = NodePath("Margin/VBox/FeedbackLabel")
+continue_button = NodePath("Margin/VBox/ContinueButton")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ArticleLabel" type="Label" parent="Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "БИЛЕТ ПДД РК"
+
+[node name="QuestionLabel" type="Label" parent="Margin/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Текст вопроса..."
+autowrap_mode = 2
+
+[node name="AnswersBox" type="VBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="FeedbackLabel" type="Label" parent="Margin/VBox"]
+layout_mode = 2
+text = ""
+autowrap_mode = 2
+
+[node name="ContinueButton" type="Button" parent="Margin/VBox"]
+visible = false
+layout_mode = 2
+text = "Продолжить"
