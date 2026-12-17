@@ -72,64 +72,77 @@ static func build_sedan_body(root: Node3D, body_color: Color, length: float, wid
 	var wz := 1.35 * sx
 	var wy := 0.2
 
-	# --- Нижний кузов (с вырезами под колёса) ---
-	var lower := PackedVector2Array()
-	lower.append(Vector2(2.20 * sx, 0.04))
-	lower.append(Vector2(2.26 * sx, 0.20))
-	lower.append(Vector2(2.28 * sx, 0.42))
-	lower.append(Vector2(2.25 * sx, 0.60))
-	lower.append(Vector2(2.14 * sx, 0.73))
-	lower.append(Vector2(1.80 * sx, 0.82))
-	lower.append(Vector2(1.40 * sx, 0.90))
-	lower.append(Vector2(1.00 * sx, 0.98))
-	lower.append(Vector2(-1.55 * sx, 1.00))
-	lower.append(Vector2(-2.02 * sx, 1.00))
-	lower.append(Vector2(-2.20 * sx, 0.95))
-	lower.append(Vector2(-2.27 * sx, 0.72))
-	lower.append(Vector2(-2.26 * sx, 0.30))
-	lower.append(Vector2(-2.20 * sx, 0.06))
-	_append_arch(lower, -wz, wy, arch_r, 0.06)
-	_append_arch(lower, wz, wy, arch_r, 0.06)
-	var lower_mesh := _extrude_profile(lower, func(y: float, z: float) -> float:
-		var w := hw
-		if y < 0.25: w -= (0.25 - y) * 0.25
-		if y > 0.82: w -= (y - 0.82) * 0.35
-		var end := absf(z) - 1.9 * sx
-		if end > 0.0: w *= lerpf(1.0, 0.88, clampf(end / (0.38 * sx), 0.0, 1.0))
+	# --- Нижний кузов: плавный силуэт (сглаживание Чайкина), скруглённые кромки, арки колёс ---
+	var upper := PackedVector2Array([
+		Vector2(2.18 * sx, 0.06), Vector2(2.27 * sx, 0.22), Vector2(2.30 * sx, 0.44),
+		Vector2(2.26 * sx, 0.62), Vector2(2.10 * sx, 0.76), Vector2(1.70 * sx, 0.85),
+		Vector2(1.30 * sx, 0.92), Vector2(1.02 * sx, 0.97), Vector2(-1.58 * sx, 1.00),
+		Vector2(-2.00 * sx, 1.02), Vector2(-2.18 * sx, 1.00), Vector2(-2.27 * sx, 0.86),
+		Vector2(-2.29 * sx, 0.55), Vector2(-2.25 * sx, 0.26), Vector2(-2.18 * sx, 0.08)
+	])
+	var lower := _chaikin(upper, 2)
+	_append_arch(lower, -wz, wy, arch_r, 0.07)
+	_append_arch(lower, wz, wy, arch_r, 0.07)
+	var body_w := func(y: float, z: float) -> float:
+		var w: float = hw
+		if y < 0.30: w -= (0.30 - y) * 0.22
+		if y > 0.80: w -= (y - 0.80) * 0.30
+		var e := absf(z) - 1.75 * sx
+		if e > 0.0: w *= lerpf(1.0, 0.86, pow(clampf(e / (0.55 * sx), 0.0, 1.0), 1.6))
 		return w
-	)
-	_add_mesh(root, "BodyLower", lower_mesh, paint)
+	# Внутренняя поверхность арок — тёмный подкрылок
+	var in_arch := func(m: Vector2) -> bool:
+		return m.distance_to(Vector2(wz, wy)) < arch_r + 0.015 or m.distance_to(Vector2(-wz, wy)) < arch_r + 0.015
+	var body_mesh := _extrude_profile(lower, body_w, 0.09, 4, in_arch)
+	body_mesh.surface_set_material(0, paint)
+	if body_mesh.get_surface_count() > 1:
+		body_mesh.surface_set_material(1, trim)
+	var body_node := MeshInstance3D.new()
+	body_node.name = "BodyLower"
+	body_node.mesh = body_mesh
+	root.add_child(body_node)
 
-	# --- Стеклянный «аквариум» салона (прячется в виде из салона) ---
-	var gh := PackedVector2Array([
-		Vector2(1.00 * sx, 0.98), Vector2(0.30 * sx, 1.47), Vector2(0.10 * sx, 1.50),
-		Vector2(-0.80 * sx, 1.50), Vector2(-1.00 * sx, 1.46), Vector2(-1.55 * sx, 1.00)
+	# --- Кабина в цвет кузова (стойки и крыша) + стёкла поверх ---
+	var gh_raw := PackedVector2Array([
+		Vector2(1.04 * sx, 0.975), Vector2(0.62 * sx, 1.24), Vector2(0.28 * sx, 1.45),
+		Vector2(-0.20 * sx, 1.505), Vector2(-0.72 * sx, 1.48), Vector2(-1.12 * sx, 1.31),
+		Vector2(-1.60 * sx, 0.995)
 	])
-	var gh_mesh := _extrude_profile(gh, func(y: float, _z: float) -> float:
-		return lerpf(hw - 0.06, hw - 0.20, clampf((y - 0.98) / 0.52, 0.0, 1.0))
-	)
-	var gh_node := _add_mesh(root, "ExteriorCabinGlass", gh_mesh, glass)
-	gh_node.add_to_group(cabin_group)
+	var gh := _chaikin(gh_raw, 2)
+	var gh_w := func(y: float, _z: float) -> float:
+		return lerpf(hw - 0.07, hw - 0.25, clampf((y - 0.97) / 0.54, 0.0, 1.0))
+	var cabin := _add_mesh(root, "CabinShell", _extrude_profile(gh, gh_w, 0.07, 4), paint)
+	cabin.add_to_group(cabin_group)
 
-	# Крыша и стойки кузова (тоже прячутся в виде из салона, там свои стойки)
-	var roof := PackedVector2Array([
-		Vector2(0.30 * sx, 1.475), Vector2(0.10 * sx, 1.525), Vector2(-0.80 * sx, 1.525),
-		Vector2(-1.00 * sx, 1.485), Vector2(-0.98 * sx, 1.45), Vector2(0.28 * sx, 1.445)
-	])
-	var roof_node := _add_mesh(root, "RoofPanel", _extrude_profile(roof, func(_y: float, _z: float) -> float: return hw - 0.19), paint)
-	roof_node.add_to_group(cabin_group)
+	# Лобовое и заднее стекло — полосы по обводу кабины (там, где нормаль смотрит вперёд/назад)
+	var ws := _band_glass(gh, gh_w, func(n: Vector2) -> bool: return n.x > 0.45, 0.11, 0.006)
+	var rw := _band_glass(gh, gh_w, func(n: Vector2) -> bool: return n.x < -0.45, 0.11, 0.006)
+	for g in [ws, rw]:
+		if g:
+			var gn := _add_mesh(root, "Glass", g, glass)
+			gn.add_to_group(cabin_group)
+
+	# Боковые окна: контур кабины, уменьшенный на 6 см, выше линии окон; B-стойка — чёрная вставка
+	var dlo_all := Geometry2D.offset_polygon(gh, -0.065)
+	if not dlo_all.is_empty():
+		var band := PackedVector2Array([Vector2(-5, 1.04), Vector2(5, 1.04), Vector2(5, 3), Vector2(-5, 3)])
+		var b_gap := PackedVector2Array([Vector2(-0.30 * sx, 0.0), Vector2(-0.44 * sx, 0.0), Vector2(-0.44 * sx, 3.0), Vector2(-0.30 * sx, 3.0)])
+		for part in Geometry2D.intersect_polygons(dlo_all[0], band):
+			for win in Geometry2D.clip_polygons(part, b_gap):
+				if Geometry2D.is_polygon_clockwise(win):
+					continue
+				var wm := _side_panels(win, func(y: float, z: float) -> float: return float(gh_w.call(y, z)) + 0.004)
+				var wn := _add_mesh(root, "SideGlass", wm, glass)
+				wn.add_to_group(cabin_group)
+		for side in [-1.0, 1.0]:
+			var bp := _box_node(root, Vector3(side * (float(gh_w.call(1.20, 0.0)) + 0.004), 1.20, -0.37 * sx), Vector3(0.012, 0.28, 0.14 * sx), trim)
+			bp.rotation_degrees.z = side * 18.0
+			bp.add_to_group(cabin_group)
+
+	# Молдинг линии окон (хром)
 	for side in [-1.0, 1.0]:
-		# B-стойка
-		var b := _box_node(root, Vector3(side * (hw - 0.115), 1.23, -0.38 * sx), Vector3(0.05, 0.50, 0.10), trim)
-		b.add_to_group(cabin_group)
-		# A-стойка по наклону лобового стекла
-		var a := _box_node(root, Vector3(side * (hw - 0.125), 1.225, 0.65 * sx), Vector3(0.05, 0.84, 0.07), paint)
-		a.rotation_degrees.x = -55.0
-		a.add_to_group(cabin_group)
-		# C-стойка
-		var c := _box_node(root, Vector3(side * (hw - 0.13), 1.23, -1.275 * sx), Vector3(0.05, 0.70, 0.14), paint)
-		c.rotation_degrees.x = 50.0
-		c.add_to_group(cabin_group)
+		var mold := _box_node(root, Vector3(side * (float(gh_w.call(1.03, 0.0)) + 0.012), 1.03, -0.28 * sx), Vector3(0.012, 0.018, 2.3 * sx), chrome)
+		mold.add_to_group(cabin_group)
 
 	# --- Фары, решётка, бамперы ---
 	var head := StandardMaterial3D.new()
@@ -156,16 +169,16 @@ static func build_sedan_body(root: Node3D, body_color: Color, length: float, wid
 		var tl := _box_node(root, Vector3(side * hw * 0.68, 0.80, -2.235 * sx), Vector3(0.40, 0.14, 0.08), tail)
 		tl.rotation_degrees.y = -side * 10.0
 		# Боковые зеркала
-		var arm := _box_node(root, Vector3(side * (hw + 0.04), 1.03, 0.86 * sx), Vector3(0.12, 0.05, 0.08), trim)
+		var arm := _box_node(root, Vector3(side * (hw - 0.02), 1.02, 0.90 * sx), Vector3(0.12, 0.05, 0.08), trim)
 		arm.rotation_degrees.y = side * 8.0
-		var mirror := _box_node(root, Vector3(side * (hw + 0.13), 1.07, 0.84 * sx), Vector3(0.16, 0.12, 0.09), paint)
+		var mirror := _box_node(root, Vector3(side * (hw + 0.07), 1.06, 0.88 * sx), Vector3(0.16, 0.12, 0.09), paint)
 		mirror.rotation_degrees.y = side * 8.0
 		# Ручки дверей и линии дверей
-		_box_node(root, Vector3(side * (hw + 0.005), 0.88, 0.28 * sx), Vector3(0.02, 0.035, 0.16), chrome)
-		_box_node(root, Vector3(side * (hw + 0.005), 0.88, -0.75 * sx), Vector3(0.02, 0.035, 0.16), chrome)
-		_box_node(root, Vector3(side * (hw + 0.003), 0.52, 0.96 * sx), Vector3(0.012, 0.86, 0.012), trim)
-		_box_node(root, Vector3(side * (hw + 0.003), 0.52, -0.38 * sx), Vector3(0.012, 0.86, 0.012), trim)
-		_box_node(root, Vector3(side * (hw + 0.003), 0.52, -1.30 * sx), Vector3(0.012, 0.60, 0.012), trim)
+		_box_node(root, Vector3(side * (hw + 0.002), 0.80, 0.30 * sx), Vector3(0.02, 0.03, 0.15), chrome)
+		_box_node(root, Vector3(side * (hw + 0.002), 0.80, -0.72 * sx), Vector3(0.02, 0.03, 0.15), chrome)
+		_box_node(root, Vector3(side * (hw - 0.004), 0.55, 0.98 * sx), Vector3(0.012, 0.62, 0.008), trim)
+		_box_node(root, Vector3(side * (hw - 0.004), 0.55, -0.37 * sx), Vector3(0.012, 0.62, 0.008), trim)
+		_box_node(root, Vector3(side * (hw - 0.004), 0.62, -1.42 * sx), Vector3(0.012, 0.42, 0.008), trim)
 		# Порог (чёрный молдинг)
 		_box_node(root, Vector3(side * (hw - 0.02), 0.12, 0.0), Vector3(0.06, 0.08, 1.72 * sx), trim)
 
@@ -186,7 +199,7 @@ static func build_sedan_body(root: Node3D, body_color: Color, length: float, wid
 	stripe_mat.roughness = 0.35
 	if school_livery:
 		for side in [-1.0, 1.0]:
-			_box_node(root, Vector3(side * (hw + 0.004), 0.66, -0.1 * sx), Vector3(0.01, 0.10, 3.4 * sx), stripe_mat)
+			_box_node(root, Vector3(side * (hw - 0.004), 0.74, -0.1 * sx), Vector3(0.012, 0.09, 3.3 * sx), stripe_mat)
 	if school_livery and is_player:
 		# Опознавательный знак «Учебное транспортное средство» на крыше
 		var sign_white := StandardMaterial3D.new()
@@ -195,6 +208,86 @@ static func build_sedan_body(root: Node3D, body_color: Color, length: float, wid
 		sign_base.add_to_group(cabin_group)
 		var sign_band := _box_node(root, Vector3(0, 1.62, -0.30 * sx), Vector3(0.58, 0.06, 0.26), stripe_mat)
 		sign_band.add_to_group(cabin_group)
+
+# Сглаживание ломаной (Чайкин), концы сохраняются
+static func _chaikin(pts: PackedVector2Array, iters: int) -> PackedVector2Array:
+	var cur := pts
+	for _i in range(iters):
+		var nxt := PackedVector2Array()
+		nxt.append(cur[0])
+		for k in range(cur.size() - 1):
+			var a := cur[k]
+			var b := cur[k + 1]
+			nxt.append(a.lerp(b, 0.25))
+			nxt.append(a.lerp(b, 0.75))
+		nxt.append(cur[cur.size() - 1])
+		cur = nxt
+	return cur
+
+static func _ccw(profile: PackedVector2Array) -> PackedVector2Array:
+	if not Geometry2D.is_polygon_clockwise(profile):
+		return profile
+	var r := PackedVector2Array()
+	for i in range(profile.size() - 1, -1, -1):
+		r.append(profile[i])
+	return r
+
+# Наружные нормали вершин CCW-полигона в плоскости (z, y)
+static func _vertex_normals(pts: PackedVector2Array) -> PackedVector2Array:
+	var n := pts.size()
+	var out := PackedVector2Array()
+	for i in range(n):
+		var a := pts[(i - 1 + n) % n]
+		var b := pts[i]
+		var c := pts[(i + 1) % n]
+		var e1 := (b - a).normalized()
+		var e2 := (c - b).normalized()
+		var o := Vector2(e1.y, -e1.x) + Vector2(e2.y, -e2.x)
+		if o.length() < 0.001:
+			o = Vector2(e1.y, -e1.x)
+		out.append(o.normalized())
+	return out
+
+# Полосы стекла по обводу (лобовое/заднее): только сегменты, где filter(нормаль) == true
+static func _band_glass(profile: PackedVector2Array, half_width: Callable, filter: Callable, inset_x: float, outset: float) -> ArrayMesh:
+	var pts := _ccw(profile)
+	var nrm := _vertex_normals(pts)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count := 0
+	var n := pts.size()
+	for i in range(n):
+		var j := (i + 1) % n
+		if not (filter.call(nrm[i]) and filter.call(nrm[j])):
+			continue
+		var p0 := pts[i] + nrm[i] * outset
+		var p1 := pts[j] + nrm[j] * outset
+		var w0 := float(half_width.call(pts[i].y, pts[i].x)) - inset_x
+		var w1 := float(half_width.call(pts[j].y, pts[j].x)) - inset_x
+		var n0 := Vector3(0, nrm[i].y, nrm[i].x)
+		var n1 := Vector3(0, nrm[j].y, nrm[j].x)
+		_tri(st, Vector3(-w0, p0.y, p0.x), Vector3(w0, p0.y, p0.x), Vector3(w1, p1.y, p1.x), n0, n0, n1)
+		_tri(st, Vector3(-w0, p0.y, p0.x), Vector3(w1, p1.y, p1.x), Vector3(-w1, p1.y, p1.x), n0, n1, n1)
+		count += 1
+	if count == 0:
+		return null
+	return st.commit()
+
+# Плоские боковые панели (окна) по контуру с обеих сторон
+static func _side_panels(poly: PackedVector2Array, half_width: Callable) -> ArrayMesh:
+	var pts := _ccw(poly)
+	var tris := Geometry2D.triangulate_polygon(pts)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1.0, 1.0]:
+		var nv := Vector3(side, 0, 0)
+		for t in range(0, tris.size(), 3):
+			var v := []
+			for k in range(3):
+				var p := pts[tris[t + k]]
+				v.append(Vector3(side * float(half_width.call(p.y, p.x)), p.y, p.x))
+			_tri(st, v[0], v[1], v[2], nv, nv, nv)
+	return st.commit()
 
 # Дуга арки колеса (над центром колеса), точки идут от заднего края к переднему
 static func _append_arch(poly: PackedVector2Array, cz: float, cy: float, r: float, base_y: float) -> void:
@@ -207,56 +300,75 @@ static func _append_arch(poly: PackedVector2Array, cz: float, cy: float, r: floa
 		var ang := lerpf(start_ang, end_ang, t)
 		poly.append(Vector2(cz + cos(ang) * r, cy + sin(ang) * r))
 
-# Выдавливание профиля (z, y) по ширине x с переменной полушириной.
-static func _extrude_profile(profile: PackedVector2Array, half_width: Callable) -> ArrayMesh:
-	var pts := profile
-	if Geometry2D.is_polygon_clockwise(pts):
-		pts = PackedVector2Array()
-		for i in range(profile.size() - 1, -1, -1):
-			pts.append(profile[i])
-	# теперь pts против часовой стрелки в плоскости (z, y)
+# Выдавливание профиля (z, y) по ширине x с переменной полушириной и скруглёнными кромками (bevel).
+static func _extrude_profile(profile: PackedVector2Array, half_width: Callable, bevel: float = 0.0, segs: int = 3, dark_filter: Callable = Callable()) -> ArrayMesh:
+	var pts := _ccw(profile)
+	var nrm := _vertex_normals(pts)
+	var n := pts.size()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := pts.size()
-	var tris := Geometry2D.triangulate_polygon(pts)
+	var widths := PackedFloat32Array()
+	for i in range(n):
+		widths.append(float(half_width.call(pts[i].y, pts[i].x)))
 
-	# Боковины
+	# Боковины (контур, утопленный на величину скругления)
+	var inset := PackedVector2Array()
+	for i in range(n):
+		inset.append(pts[i] - nrm[i] * bevel)
+	var tris := Geometry2D.triangulate_polygon(inset)
+	if tris.is_empty():
+		tris = Geometry2D.triangulate_polygon(pts)
+		inset = pts
 	for side in [-1.0, 1.0]:
-		var nrm := Vector3(side, 0, 0)
+		var nv := Vector3(side, 0, 0)
 		for t in range(0, tris.size(), 3):
 			var v := []
 			for k in range(3):
-				var p := pts[tris[t + k]]
-				v.append(Vector3(side * float(half_width.call(p.y, p.x)), p.y, p.x))
-			_tri(st, v[0], v[1], v[2], nrm, nrm, nrm)
+				var idx: int = tris[t + k]
+				var q := inset[idx]
+				v.append(Vector3(side * widths[idx], q.y, q.x))
+			_tri(st, v[0], v[1], v[2], nv, nv, nv)
 
-	# Обвод (крыша/капот/днище/арки) — сглаженные нормали
-	var vn: Array[Vector3] = []
+	# Кольца сечения: левая четверть окружности → плоская часть → правая четверть
+	var rings: Array = []
+	var ring_n: Array = []
 	for i in range(n):
-		var a := pts[(i - 1 + n) % n]
-		var b := pts[i]
-		var c := pts[(i + 1) % n]
-		var e1 := (b - a).normalized()
-		var e2 := (c - b).normalized()
-		var o1 := Vector2(e1.y, -e1.x) # наружная нормаль для CCW (z, y)
-		var o2 := Vector2(e2.y, -e2.x)
-		var o := (o1 + o2)
-		if o.length() < 0.001: o = o1
-		o = o.normalized()
-		vn.append(Vector3(0, o.y, o.x))
+		var p := pts[i]
+		var o := nrm[i]
+		var w := widths[i]
+		var rp: Array[Vector3] = []
+		var rn: Array[Vector3] = []
+		for side in [-1.0, 1.0]:
+			for k in range(segs + 1):
+				var kk: int = k if side < 0.0 else segs - k
+				var th := (PI * 0.5) * float(kk) / float(segs)
+				var x: float = side * ((w - bevel) + bevel * cos(th))
+				var d := -bevel + bevel * sin(th)
+				rp.append(Vector3(x, p.y + o.y * d, p.x + o.x * d))
+				rn.append(Vector3(side * cos(th), o.y * sin(th), o.x * sin(th)).normalized())
+		rings.append(rp)
+		ring_n.append(rn)
+	var rs: int = (rings[0] as Array).size()
+	var st_dark := SurfaceTool.new()
+	st_dark.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dark_count := 0
 	for i in range(n):
 		var j := (i + 1) % n
-		var p0 := pts[i]
-		var p1 := pts[j]
-		var w0 := float(half_width.call(p0.y, p0.x))
-		var w1 := float(half_width.call(p1.y, p1.x))
-		var l0 := Vector3(-w0, p0.y, p0.x)
-		var r0 := Vector3(w0, p0.y, p0.x)
-		var l1 := Vector3(-w1, p1.y, p1.x)
-		var r1 := Vector3(w1, p1.y, p1.x)
-		_tri(st, l0, r0, r1, vn[i], vn[i], vn[j])
-		_tri(st, l0, r1, l1, vn[i], vn[j], vn[j])
-	return st.commit()
+		var a: Array = rings[i]
+		var b: Array = rings[j]
+		var na: Array = ring_n[i]
+		var nb: Array = ring_n[j]
+		var target := st
+		if dark_filter.is_valid() and dark_filter.call((pts[i] + pts[j]) * 0.5):
+			target = st_dark
+			dark_count += 1
+		for k in range(rs - 1):
+			_tri(target, a[k], a[k + 1], b[k + 1], na[k], na[k + 1], nb[k + 1])
+			_tri(target, a[k], b[k + 1], b[k], na[k], nb[k + 1], nb[k])
+	var mesh := st.commit()
+	if dark_count > 0:
+		st_dark.commit(mesh)
+	return mesh
 
 # Треугольник с правильной для Godot ориентацией (лицевая сторона — по часовой при взгляде снаружи)
 static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3) -> void:
