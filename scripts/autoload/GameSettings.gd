@@ -68,7 +68,8 @@ var graphics_quality: GraphicsQuality = GraphicsQuality.MEDIUM
 
 var language: String = "ru"
 var use_manual_transmission: bool = false
-var tts_enabled: bool = true
+var tts_enabled: bool = false # голос инструктора; по умолчанию выключен — текст всегда на экране
+var tts_voice_id: String = "" # выбранный голос Windows/Android (пусто — подобрать лучший)
 var sfx_enabled: bool = true
 var engine_audio_enabled: bool = true
 var auto_cancel_blinkers: bool = true
@@ -119,6 +120,8 @@ func save_settings() -> void:
 	cfg.set_value("controls", "theory_quiz_on_violation", theory_quiz_on_violation)
 	cfg.set_value("controls", "show_parking_guides", show_parking_guides)
 	cfg.set_value("audio", "engine_audio_enabled", engine_audio_enabled)
+	cfg.set_value("audio", "tts_enabled", tts_enabled)
+	cfg.set_value("audio", "tts_voice_id", tts_voice_id)
 	cfg.set_value("graphics", "graphics_quality", int(graphics_quality))
 	cfg.save(SETTINGS_PATH)
 
@@ -145,6 +148,8 @@ func load_settings() -> void:
 	theory_quiz_on_violation = bool(cfg.get_value("controls", "theory_quiz_on_violation", theory_quiz_on_violation))
 	show_parking_guides = bool(cfg.get_value("controls", "show_parking_guides", show_parking_guides))
 	engine_audio_enabled = bool(cfg.get_value("audio", "engine_audio_enabled", engine_audio_enabled))
+	tts_enabled = bool(cfg.get_value("audio", "tts_enabled", tts_enabled))
+	tts_voice_id = str(cfg.get_value("audio", "tts_voice_id", tts_voice_id))
 	graphics_quality = clampi(int(cfg.get_value("graphics", "graphics_quality", int(graphics_quality))), 0, GraphicsQuality.size() - 1) as GraphicsQuality
 
 func is_dark_time() -> bool:

@@ -174,6 +174,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event.is_action_pressed("quick_retry"):
 		quick_retry_scenario()
+	elif event.is_action_pressed("toggle_voice"):
+		GameSettings.tts_enabled = not GameSettings.tts_enabled
+		if not GameSettings.tts_enabled:
+			DisplayServer.tts_stop()
+		GameSettings.save_settings()
+		show_hint("Голос инструктора: %s [N]" % ("ВКЛ" if GameSettings.tts_enabled else "ВЫКЛ"), 2.0)
 	elif event.is_action_pressed("toggle_seatbelt"):
 		toggle_seatbelt()
 	elif event.is_action_pressed("toggle_hazard"):
@@ -789,6 +795,7 @@ func _ensure_input_actions() -> void:
 		"toggle_limiter": [KEY_U],
 		"toggle_diagnostics": [KEY_F3],
 		"toggle_help": [KEY_F1],
+		"toggle_voice": [KEY_N],
 		"gear_up": [KEY_R],
 		"gear_down": [KEY_F],
 		"toggle_camera": [KEY_C],

@@ -38,14 +38,49 @@ func play_instructor_phrase(clip_id: String, text_ru: String, text_kk: String) -
 					return
 
 	var target_text := text_ru if GameSettings.language == "ru" else text_kk
-	var lang_code := "ru" if GameSettings.language == "ru" else "kk"
-	var voices := DisplayServer.tts_get_voices_for_language(lang_code)
-	if voices.is_empty() and lang_code == "kk":
-		voices = DisplayServer.tts_get_voices_for_language("ru")
+	_speak(target_text)
 
-	if not voices.is_empty():
-		DisplayServer.tts_stop()
-		DisplayServer.tts_speak(target_text, voices[0], 92, 1.0, 1.05)
+# v8.1: подбираем самый естественный голос системы вместо первого попавшегося,
+# говорим чуть медленнее и тише, без завышенного тона
+func _speak(text: String) -> void:
+	var voice_id := pick_voice_id()
+	if voice_id == "":
+		return
+	DisplayServer.tts_stop()
+	DisplayServer.tts_speak(text, voice_id, 70, 1.0, 0.95)
+
+func get_voice_list() -> Array[Dictionary]:
+	var lang_code := "ru" if GameSettings.language == "ru" else "kk"
+	var result: Array[Dictionary] = []
+	for v in DisplayServer.tts_get_voices():
+		var lang := str(v.get("language", "")).to_lower()
+		if lang.begins_with(lang_code) or lang.begins_with("ru"):
+			result.append(v)
+	result.sort_custom(func(a, b): return _voice_score(a) > _voice_score(b))
+	return result
+
+func _voice_score(v: Dictionary) -> int:
+	var vname := str(v.get("name", "")).to_lower()
+	var score := 0
+	for good in ["natural", "neural", "online", "premium", "enhanced", "wavenet"]:
+		if good in vname:
+			score += 10
+	if str(v.get("language", "")).to_lower().begins_with("kk") and GameSettings.language == "kk":
+		score += 5
+	return score
+
+func pick_voice_id() -> String:
+	var voices := get_voice_list()
+	if voices.is_empty():
+		return ""
+	if GameSettings.tts_voice_id != "":
+		for v in voices:
+			if str(v.get("id", "")) == GameSettings.tts_voice_id:
+				return GameSettings.tts_voice_id
+	return str(voices[0].get("id", ""))
+
+func preview_voice() -> void:
+	_speak("Здравствуйте! Я ваш инструктор. Пристегните ремень и включите ближний свет." if GameSettings.language == "ru" else "Сәлеметсіз бе! Мен сіздің нұсқаушыңызбын.")
 
 func play_blinker_click(high_tone: bool) -> void:
 	if not GameSettings.sfx_enabled or not _sfx_playback:

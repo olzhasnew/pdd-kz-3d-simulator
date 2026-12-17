@@ -469,7 +469,7 @@ text = "Управление:
 [B] Ремень | [L/K] Фары | [Q/E] Поворотники
 [Z] Аварийка | [H] Сигнал | [X] Дворники | [U] Лимит
 [C] Камера | [M] Зеркало | [V] Повтор | [F1] Подсказка
-[Backspace] Заново | [Esc] Меню"
+[N] Голос | [Backspace] Заново | [Esc] Меню"
 
 [node name="ViolationPopup" type="PanelContainer" parent="CanvasLayer/ExamHUD"]
 visible = false

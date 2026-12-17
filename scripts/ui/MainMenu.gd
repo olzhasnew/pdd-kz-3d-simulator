@@ -140,6 +140,7 @@ func _ready() -> void:
 
 	if start_button: start_button.pressed.connect(_on_start_pressed)
 	_add_quick_start_button()
+	_add_voice_row()
 	if route_editor_button:
 		route_editor_button.pressed.connect(func():
 			_save_profile_inputs()
@@ -183,6 +184,53 @@ func _add_quick_start_button() -> void:
 	parent.move_child(quick, start_button.get_index())
 	start_button.text = "▶ Начать выбранный режим (настройки выше)"
 
+var _voice_option: OptionButton = null
+var _voice_ids: Array[String] = []
+
+# v8.1: выбор голоса инструктора (или «Выкл») с кнопкой прослушивания
+func _add_voice_row() -> void:
+	if not engine_audio_check:
+		return
+	var row_parent := engine_audio_check.get_parent()
+	if not row_parent or not row_parent.get_parent():
+		return
+	var row := HBoxContainer.new()
+	row.name = "VoiceRow"
+	row.add_theme_constant_override("separation", 10)
+	_voice_option = OptionButton.new()
+	_voice_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_voice_option.add_item("Голос инструктора: Выкл (только текст на экране)")
+	_voice_ids = [""]
+	for v in AudioVoiceManager.get_voice_list():
+		_voice_option.add_item("Голос инструктора: " + str(v.get("name", "?")))
+		_voice_ids.append(str(v.get("id", "")))
+	var sel := 0
+	if GameSettings.tts_enabled:
+		sel = maxi(1, _voice_ids.find(GameSettings.tts_voice_id)) if _voice_ids.size() > 1 else 0
+	_voice_option.select(sel)
+	_voice_option.item_selected.connect(func(_i: int): _apply_voice_choice())
+	row.add_child(_voice_option)
+	var listen := Button.new()
+	listen.text = "Прослушать"
+	listen.pressed.connect(func():
+		_apply_voice_choice()
+		if GameSettings.tts_enabled:
+			AudioVoiceManager.preview_voice()
+	)
+	row.add_child(listen)
+	var outer := row_parent.get_parent()
+	outer.add_child(row)
+	outer.move_child(row, row_parent.get_index() + 1)
+
+func _apply_voice_choice() -> void:
+	if not _voice_option:
+		return
+	var i := _voice_option.selected
+	GameSettings.tts_enabled = i > 0
+	GameSettings.tts_voice_id = _voice_ids[i] if i > 0 and i < _voice_ids.size() else ""
+	if not GameSettings.tts_enabled:
+		DisplayServer.tts_stop()
+
 func _on_steer_changed(val: float) -> void:
 	GameSettings.steer_sensitivity = val
 	if steer_value_label:
@@ -214,6 +262,7 @@ func _on_start_pressed() -> void:
 	if auto_blinker_check: GameSettings.auto_cancel_blinkers = auto_blinker_check.button_pressed
 	if engine_audio_check: GameSettings.engine_audio_enabled = engine_audio_check.button_pressed
 	if abs_check: GameSettings.abs_enabled = abs_check.button_pressed
+	_apply_voice_choice()
 	GameSettings.save_settings()
 
 	get_tree().change_scene_to_file("res://scenes/MainCity.tscn")
