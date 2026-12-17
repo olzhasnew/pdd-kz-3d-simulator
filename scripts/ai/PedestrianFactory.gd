@@ -187,7 +187,7 @@ static func spawn_by_id(
 
 	# Зонт для типажа с зонтом или случайно в дождь
 	if acc == "umbrella" or (is_rain and not ped.is_wheeled and (archetype_id % 3 == 0)):
-		var umb_col := [Color(0.15, 0.35, 0.75), Color(0.75, 0.18, 0.22), Color(0.16, 0.18, 0.22)][archetype_id % 3]
+		var umb_col: Color = [Color(0.15, 0.35, 0.75), Color(0.75, 0.18, 0.22), Color(0.16, 0.18, 0.22)][archetype_id % 3]
 		_box(body_root, Vector3(0.12, 1.55, -0.10), Vector3(0.03, 0.95, 0.03), _mat(Color(0.2, 0.2, 0.2)))
 		_box(body_root, Vector3(0.12, 2.02, -0.10), Vector3(0.95, 0.12, 0.95), _mat(umb_col))
 

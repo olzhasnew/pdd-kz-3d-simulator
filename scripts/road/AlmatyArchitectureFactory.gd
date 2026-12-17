@@ -16,13 +16,13 @@ static func build_almaty_block(parent: Node3D, center: Vector3, size_x: float, s
 
 	var is_winter := GameSettings.is_winter_season()
 	var ground_col := _season_ground_color()
-	_box(root, Vector3(0, 0.04, 0), Vector3(size_x, 0.12, size_z), _mat(ground_col, 0.9))
+	_box(root, Vector3(0, 0.04, 0), Vector3(size_x, 0.12, size_z), VisualMaterials.grass(ground_col))
 
 	var walk_col := Color(0.78, 0.82, 0.88) if is_winter else Color(0.58, 0.56, 0.53)
-	_box(root, Vector3(0, 0.08, -size_z * 0.47), Vector3(size_x, 0.06, 4.2), _mat(walk_col, 0.85))
-	_box(root, Vector3(0, 0.08, size_z * 0.47), Vector3(size_x, 0.06, 4.2), _mat(walk_col, 0.85))
-	_box(root, Vector3(-size_x * 0.47, 0.08, 0), Vector3(4.2, 0.06, size_z), _mat(walk_col, 0.85))
-	_box(root, Vector3(size_x * 0.47, 0.08, 0), Vector3(4.2, 0.06, size_z), _mat(walk_col, 0.85))
+	_box(root, Vector3(0, 0.08, -size_z * 0.47), Vector3(size_x, 0.06, 4.2), VisualMaterials.concrete(walk_col))
+	_box(root, Vector3(0, 0.08, size_z * 0.47), Vector3(size_x, 0.06, 4.2), VisualMaterials.concrete(walk_col))
+	_box(root, Vector3(-size_x * 0.47, 0.08, 0), Vector3(4.2, 0.06, size_z), VisualMaterials.concrete(walk_col))
+	_box(root, Vector3(size_x * 0.47, 0.08, 0), Vector3(4.2, 0.06, size_z), VisualMaterials.concrete(walk_col))
 
 	match district:
 		BlockDistrict.GOLDEN_SQUARE_STALINKA:
@@ -270,23 +270,24 @@ static func build_alatau_mountains_backdrop(parent: Node3D) -> void:
 	backdrop.name = "ZailiyskiyAlatauBackdrop"
 	parent.add_child(backdrop)
 
-	var rock_mat := _mat(Color(0.32, 0.38, 0.44), 0.95)
-	var snow_mat := _mat(Color(0.94, 0.96, 0.99), 0.85)
 	var hill_col := Color(0.84, 0.88, 0.94) if GameSettings.is_winter_season() else (Color(0.62, 0.48, 0.22) if GameSettings.season_mode == GameSettings.SeasonMode.AUTUMN else Color(0.24, 0.42, 0.25))
-	var green_hill_mat := _mat(hill_col, 0.95)
 
-	var peaks := [
-		{"x": -260.0, "z": 360.0, "r": 120.0, "h": 145.0},
-		{"x": -110.0, "z": 375.0, "r": 135.0, "h": 185.0},
-		{"x": 45.0,   "z": 365.0, "r": 130.0, "h": 175.0},
-		{"x": 190.0,  "z": 370.0, "r": 140.0, "h": 165.0},
-		{"x": 340.0,  "z": 355.0, "r": 125.0, "h": 140.0}
-	]
-	for p in peaks:
-		_cyl(backdrop, Vector3(p["x"], p["h"] * 0.5 - 5.0, p["z"]), 10.0, p["r"], p["h"], rock_mat)
-		_cyl(backdrop, Vector3(p["x"], p["h"] * 0.78 - 3.0, p["z"]), 4.0, p["r"] * 0.44, p["h"] * 0.42, snow_mat)
+	# v8.1: хребет Заилийского Алатау — рельеф из шума с цветом по высоте (зелень → скалы → снег)
+	backdrop.add_child(_build_mountain_ridge(hill_col))
 
-	_cyl(backdrop, Vector3(185.0, 20.0, 265.0), 28.0, 85.0, 46.0, green_hill_mat)
+	# Земля до горизонта (раньше за краем города была пустота)
+	var ground := MeshInstance3D.new()
+	ground.name = "SteppeGround"
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(1600.0, 1600.0)
+	pm.material = VisualMaterials.grass(hill_col.darkened(0.1))
+	ground.mesh = pm
+	ground.position = Vector3(0.0, -0.12, 0.0)
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	backdrop.add_child(ground)
+
+	# Холм Кок-Тобе с телебашней
+	_sphere(backdrop, Vector3(185.0, -6.0, 265.0), Vector3(95.0, 52.0, 80.0), VisualMaterials.grass(hill_col))
 
 	var tower_pos := Vector3(185.0, 42.0, 265.0)
 	var t_mat := _mat(Color(0.92, 0.93, 0.95), 0.4)
@@ -301,6 +302,80 @@ static func build_alatau_mountains_backdrop(parent: Node3D) -> void:
 	_cyl(backdrop, tower_pos + Vector3(0, 62, 0), 4.2, 4.2, 3.2, t_mat)
 	_cyl(backdrop, tower_pos + Vector3(0, 92, 0), 0.35, 1.1, 34.0, t_mat)
 	_cyl(backdrop, tower_pos + Vector3(0, 110, 0), 0.8, 0.8, 1.8, beacon_mat)
+
+static func _build_mountain_ridge(low_col: Color) -> MeshInstance3D:
+	var noise := FastNoiseLite.new()
+	noise.seed = 1977
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.006
+	noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	noise.fractal_octaves = 5
+	var nx := 110
+	var nz := 40
+	var x0 := -650.0
+	var x1 := 650.0
+	var z0 := 300.0
+	var z1 := 620.0
+	var rock := Color(0.36, 0.38, 0.42)
+	var rock_dark := Color(0.24, 0.26, 0.30)
+	var snow := Color(0.95, 0.97, 1.0)
+	var winter := GameSettings.is_winter_season()
+	var heights := []
+	for iz in range(nz + 1):
+		var row := []
+		var tz := float(iz) / float(nz)
+		for ix in range(nx + 1):
+			var x := lerpf(x0, x1, float(ix) / float(nx))
+			var z := lerpf(z0, z1, tz)
+			var ridge := (noise.get_noise_2d(x, z) * 0.5 + 0.5)
+			# Горы растут вглубь (от города к хребту), ближний край — предгорья
+			var h := pow(tz, 0.7) * 230.0 * (0.35 + ridge) + 8.0 * sin(x * 0.01)
+			row.append(h - 6.0)
+		heights.append(row)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for iz in range(nz + 1):
+		for ix in range(nx + 1):
+			var x := lerpf(x0, x1, float(ix) / float(nx))
+			var z := lerpf(z0, z1, float(iz) / float(nz))
+			var h: float = heights[iz][ix]
+			var hl: float = heights[iz][maxi(ix - 1, 0)]
+			var hr: float = heights[iz][mini(ix + 1, nx)]
+			var hd: float = heights[maxi(iz - 1, 0)][ix]
+			var hu: float = heights[mini(iz + 1, nz)][ix]
+			var dx := (x1 - x0) / float(nx)
+			var dz := (z1 - z0) / float(nz)
+			var nrm := Vector3((hl - hr) / (2.0 * dx), 1.0, (hd - hu) / (2.0 * dz)).normalized()
+			var steep := 1.0 - nrm.y
+			var col: Color
+			var snow_line := 70.0 if winter else 150.0
+			if h > snow_line + steep * 60.0:
+				col = snow
+			elif h > 35.0 or steep > 0.45:
+				col = rock.lerp(rock_dark, clampf(steep * 1.5, 0.0, 1.0))
+			else:
+				col = low_col.lerp(rock, clampf(h / 35.0, 0.0, 1.0))
+			st.set_color(col)
+			st.set_normal(nrm)
+			st.add_vertex(Vector3(x, h, z))
+	for iz in range(nz):
+		for ix in range(nx):
+			var i0 := iz * (nx + 1) + ix
+			var i1 := i0 + 1
+			var i2 := i0 + (nx + 1)
+			var i3 := i2 + 1
+			st.add_index(i0); st.add_index(i1); st.add_index(i2)
+			st.add_index(i1); st.add_index(i3); st.add_index(i2)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.95
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.name = "AlatauRidge"
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 static func spawn_bus_stop(parent: Node3D, pos: Vector3) -> void:
 	var s := Node3D.new()
@@ -329,14 +404,36 @@ static func _spawn_tree(parent: Node3D, pos: Vector3, tree_kind: int) -> void:
 	var leaf_mat := _mat(leaf_col, 0.9)
 
 	_cyl(t, Vector3(0, 1.6, 0), 0.16, 0.24, 3.2, trunk_mat)
+	# v8.1: кроны из нескольких сфер вместо одного куба/конуса — выглядят живее
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(absf(pos.x * 73.0 + pos.z * 31.0)) + tree_kind
 	if tree_kind == 0:
-		_cyl(t, Vector3(0, 5.4, 0), 0.45, 1.45, 5.8, leaf_mat)
+		# Пирамидальный тополь — высокий и узкий
+		for i in range(4):
+			_sphere(t, Vector3(rng.randf_range(-0.25, 0.25), 3.6 + i * 1.25, rng.randf_range(-0.25, 0.25)), Vector3(1.25 - i * 0.18, 1.6, 1.25 - i * 0.18), leaf_mat)
 	elif tree_kind == 2:
 		# Тянь-Шанская ель (вечнозеленая, зимой припорошена снегом)
-		_cyl(t, Vector3(0, 3.2, 0), 0.3, 1.9, 3.0, leaf_mat)
-		_cyl(t, Vector3(0, 5.2, 0), 0.2, 1.4, 2.8, leaf_mat)
+		_cyl(t, Vector3(0, 3.0, 0), 0.4, 2.0, 2.6, leaf_mat)
+		_cyl(t, Vector3(0, 4.6, 0), 0.25, 1.5, 2.4, leaf_mat)
+		_cyl(t, Vector3(0, 6.0, 0), 0.02, 0.95, 2.0, leaf_mat)
 	else:
-		_box(t, Vector3(0, 4.3, 0), Vector3(3.3, 2.8, 3.3), leaf_mat)
+		_sphere(t, Vector3(0, 4.4, 0), Vector3(2.0, 1.7, 2.0), leaf_mat)
+		for i in range(4):
+			var ang := TAU * float(i) / 4.0 + rng.randf() * 0.8
+			_sphere(t, Vector3(cos(ang) * 1.1, 4.0 + rng.randf_range(-0.3, 0.5), sin(ang) * 1.1), Vector3(1.3, 1.1, 1.3), leaf_mat)
+
+static func _sphere(parent: Node3D, pos: Vector3, radii: Vector3, m: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = 12
+	sm.rings = 6
+	sm.material = m
+	mi.mesh = sm
+	mi.position = pos
+	mi.scale = radii
+	parent.add_child(mi)
 
 static func _season_ground_color() -> Color:
 	if GameSettings.is_winter_season():
@@ -360,6 +457,8 @@ static func _season_leaf_color(tree_kind: int) -> Color:
 			return Color(0.16, 0.42, 0.18) if tree_kind == 0 else Color(0.22, 0.50, 0.20)
 
 static func _mat(c: Color, rough: float = 0.8, metal: float = 0.0) -> StandardMaterial3D:
+	if metal < 0.01 and rough >= 0.7:
+		return VisualMaterials.wall(c, rough, metal)
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.roughness = rough

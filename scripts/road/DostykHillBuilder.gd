@@ -81,8 +81,8 @@ static func build_dostyk_hill_route(parent: Node3D, start_origin: Vector3, instr
 	summit_zone.add_child(sz_col)
 
 	# Соединяем сплайны подъема
-	seg_1["left"].next_lanes = [seg_2["left"]]
-	seg_1["right"].next_lanes = [seg_2["right"]]
+	(seg_1["left"] as LanePath).next_lanes.assign([seg_2["left"]])
+	(seg_1["right"] as LanePath).next_lanes.assign([seg_2["right"]])
 
 	return {
 		"root": root,
@@ -125,17 +125,7 @@ static func _build_sloped_road_segment(
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(total_width, 0.08, length)
-	var mat := StandardMaterial3D.new()
-	match GameSettings.weather_mode:
-		GameSettings.WeatherMode.RAIN:
-			mat.albedo_color = Color(0.09, 0.10, 0.12)
-			mat.roughness = 0.22
-		GameSettings.WeatherMode.WINTER_ICE:
-			mat.albedo_color = Color(0.58, 0.64, 0.72)
-			mat.roughness = 0.28
-		_:
-			mat.albedo_color = Color(0.16, 0.17, 0.19)
-			mat.roughness = 0.85
+	var mat := VisualMaterials.asphalt()
 	bm.material = mat
 	mi.mesh = bm
 	mi.position = Vector3(0.0, -0.04, length * 0.5)
@@ -148,8 +138,7 @@ static func _build_sloped_road_segment(
 		_line(ramp, Vector3(-LANE_WIDTH, 0.018, length * 0.5), 0.24, length, Color(1.0, 0.65, 0.0))
 
 	# Бордюры + арыки вдоль склона + фонари освещения
-	var curb_mat := StandardMaterial3D.new()
-	curb_mat.albedo_color = Color(0.56, 0.58, 0.60)
+	var curb_mat := VisualMaterials.concrete(Color(0.58, 0.60, 0.61))
 	for side in [-1.0, 1.0]:
 		var curb := StaticBody3D.new()
 		curb.add_to_group("obstacles")
@@ -240,8 +229,7 @@ static func _build_flat_platform(parent: Node3D, pname: String, center: Vector3,
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(width, 0.08, length)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.16, 0.17, 0.19)
+	var mat := VisualMaterials.asphalt()
 	bm.material = mat
 	mi.mesh = bm
 	mi.position.y = -0.04

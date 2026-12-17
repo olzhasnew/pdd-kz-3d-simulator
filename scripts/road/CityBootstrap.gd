@@ -206,8 +206,7 @@ func _build_almaty_city_network() -> void:
 	var rt_mi := MeshInstance3D.new()
 	var rt_bm := BoxMesh.new()
 	rt_bm.size = Vector3(26.0, 0.06, 22.0)
-	var rt_mat := StandardMaterial3D.new()
-	rt_mat.albedo_color = Color(0.16, 0.17, 0.19)
+	var rt_mat := VisualMaterials.asphalt()
 	rt_bm.material = rt_mat
 	rt_mi.mesh = rt_bm
 	rt_mi.position.y = -0.03

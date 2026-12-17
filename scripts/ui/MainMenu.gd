@@ -139,6 +139,7 @@ func _ready() -> void:
 	if abs_check: abs_check.button_pressed = GameSettings.abs_enabled
 
 	if start_button: start_button.pressed.connect(_on_start_pressed)
+	_add_quick_start_button()
 	if route_editor_button:
 		route_editor_button.pressed.connect(func():
 			_save_profile_inputs()
@@ -151,6 +152,36 @@ func _ready() -> void:
 			_save_profile_inputs()
 			get_tree().change_scene_to_file("res://scenes/InstructorDashboard.tscn")
 		)
+
+# v8.1: большая понятная кнопка для новичков — не нужно разбираться в 15 настройках
+func _add_quick_start_button() -> void:
+	if not start_button or not start_button.get_parent():
+		return
+	var quick := Button.new()
+	quick.name = "QuickTutorialButton"
+	quick.text = "Первый раз? Начать «Обучение с нуля» — пошагово, без штрафов"
+	quick.custom_minimum_size = Vector2(0, 52)
+	quick.add_theme_font_size_override("font_size", 20)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.10, 0.52, 0.30)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(10)
+	quick.add_theme_stylebox_override("normal", sb)
+	var sb_h := sb.duplicate() as StyleBoxFlat
+	sb_h.bg_color = Color(0.13, 0.62, 0.36)
+	quick.add_theme_stylebox_override("hover", sb_h)
+	quick.add_theme_stylebox_override("pressed", sb_h)
+	quick.pressed.connect(func():
+		if mode_option:
+			var idx := mode_option.get_item_index(GameSettings.GameMode.BEGINNER_TUTORIAL)
+			if idx >= 0:
+				mode_option.select(idx)
+		_on_start_pressed()
+	)
+	var parent := start_button.get_parent()
+	parent.add_child(quick)
+	parent.move_child(quick, start_button.get_index())
+	start_button.text = "▶ Начать выбранный режим (настройки выше)"
 
 func _on_steer_changed(val: float) -> void:
 	GameSettings.steer_sensitivity = val

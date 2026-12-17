@@ -6,7 +6,7 @@ enum TransmissionType { AUTOMATIC, MANUAL }
 @export var telemetry: CarTelemetry
 @export var smooth_camera: SmoothFollowCamera
 @export var transmission: TransmissionType = TransmissionType.AUTOMATIC
-@export var max_engine_force: float = 3150.0
+@export var max_engine_force: float = 1450.0
 @export var max_brake_force: float = 92.0
 @export var max_steer_angle_deg: float = 32.0
 @export var steer_speed: float = 3.6
@@ -57,6 +57,17 @@ var _blink_timer: float = 0.0
 var _last_blink_on: bool = false
 var _blinker_armed_for_cancel: bool = false
 var _blinker_straight_distance: float = 0.0
+
+# v8.1: подсказки для игрока и «мягкий старт»
+var hint_text: String = ""
+var hint_timer: float = 0.0
+var _unbelted_dist: float = 0.0
+var _no_lights_dist: float = 0.0
+const GRACE_DISTANCE_M := 35.0 # сколько метров даём проехать, прежде чем засчитать забытый ремень/фары
+
+func show_hint(text: String, seconds: float = 3.5) -> void:
+	hint_text = text
+	hint_timer = seconds
 
 func _ready() -> void:
 	_ensure_input_actions()
@@ -134,6 +145,8 @@ func _reset_vehicle_state() -> void:
 	engine_running = true
 	_light_violation_reported = false
 	_seatbelt_violation_reported = false
+	_unbelted_dist = 0.0
+	_no_lights_dist = 0.0
 	_tracking_rollback = false
 	_blinker_armed_for_cancel = false
 	_blinker_straight_distance = 0.0
@@ -275,6 +288,7 @@ func toggle_right_blinker() -> void:
 
 func toggle_handbrake() -> void:
 	handbrake_engaged = not handbrake_engaged
+	show_hint("Ручник ПОДНЯТ [Space]" if handbrake_engaged else "Ручник опущен — можно ехать [W]", 2.0)
 
 func toggle_headlights() -> void:
 	headlights_on = not headlights_on
@@ -297,6 +311,17 @@ func shift_gear_up() -> void:
 	engine_running = true
 	if current_gear != prev and AudioVoiceManager:
 		AudioVoiceManager.play_gear_shift_click()
+	if current_gear != prev:
+		show_hint("Передача: %s" % _gear_hint_name(), 1.6)
+
+func _gear_hint_name() -> String:
+	if current_gear == -1:
+		return "R (задний ход) — газ [W] везёт назад, вперёд — [R]"
+	if current_gear == 0:
+		return "N (нейтраль)"
+	if transmission == TransmissionType.AUTOMATIC:
+		return "D (вперёд)"
+	return str(current_gear)
 
 func shift_gear_down() -> void:
 	var prev := current_gear
@@ -307,6 +332,8 @@ func shift_gear_down() -> void:
 	engine_running = true
 	if current_gear != prev and AudioVoiceManager:
 		AudioVoiceManager.play_gear_shift_click()
+	if current_gear != prev:
+		show_hint("Передача: %s" % _gear_hint_name(), 2.2)
 
 func switch_camera() -> void:
 	if smooth_camera:
@@ -320,6 +347,11 @@ func _physics_process(delta: float) -> void:
 
 	if _screech_cooldown > 0.0:
 		_screech_cooldown -= delta
+
+	if hint_timer > 0.0:
+		hint_timer -= delta
+		if hint_timer <= 0.0:
+			hint_text = ""
 
 	if PddManager.is_paused_for_quiz or PddManager.is_in_replay or not PddManager.is_exam_active:
 		engine_force = 0.0
@@ -335,6 +367,20 @@ func _physics_process(delta: float) -> void:
 	var brake_input := maxf(Input.get_action_strength("brake"), GameSettings.touch_brake)
 	clutch_value = maxf(Input.get_action_strength("clutch"), GameSettings.touch_clutch)
 	current_throttle_load = throttle_input
+
+	# Электронный стояночный тормоз (как в современных авто): нажали газ на передаче — ручник снимается сам.
+	# Раньше машина просто стояла на месте, и игрок не понимал почему.
+	if handbrake_engaged and throttle_input > 0.15 and current_gear != 0 and engine_running and brake_input < 0.1:
+		handbrake_engaged = false
+		show_hint("Ручник снят автоматически. Поставить/снять вручную — [Space]", 3.0)
+
+	# Заглохший двигатель (МКПП): выжмите сцепление [Shift] и дайте газ — мотор заведётся снова
+	if not engine_running and throttle_input > 0.15:
+		if transmission == TransmissionType.AUTOMATIC or clutch_value > 0.6 or current_gear == 0:
+			engine_running = true
+			show_hint("Двигатель снова заведён", 2.0)
+		elif hint_timer <= 0.0:
+			show_hint("Двигатель заглох! Выжмите сцепление [Shift] и нажмите газ [W] (или [F] — понизить передачу)", 3.0)
 
 	# Электронный ограничитель скорости [U] (40 или 60 км/ч)
 	var eff_throttle := throttle_input
@@ -370,8 +416,12 @@ func _physics_process(delta: float) -> void:
 					_screech_cooldown = 0.26
 					AudioVoiceManager.play_tire_screech()
 
-	var target_steer := deg_to_rad(max_steer_angle_deg) * axis_steer * steer_authority
+	# Руль зависит от скорости: на парковке — полный угол, на 80+ км/ч — около трети, чтобы машину не «бросало»
+	var speed_steer_factor := lerpf(1.0, 0.35, clampf(spd / 85.0, 0.0, 1.0))
+	var target_steer := deg_to_rad(max_steer_angle_deg) * axis_steer * steer_authority * speed_steer_factor
 	var eff_steer_speed := steer_speed * clampf(GameSettings.steer_sensitivity, 0.5, 1.8)
+	if absf(axis_steer) < 0.05:
+		eff_steer_speed *= 1.7 # руль быстрее возвращается в центр, когда клавиши отпущены
 	_current_steer = move_toward(_current_steer, target_steer, eff_steer_speed * delta)
 	steering = _current_steer
 
@@ -395,7 +445,14 @@ func _check_safety_systems(delta: float) -> void:
 		return
 
 	# 1. Контроль ремня безопасности (Раздел 2, п. 2.1.2 ПДД РК)
-	if not seatbelt_fastened and telemetry.speed_kmh > 8.5:
+	if not seatbelt_fastened and telemetry.speed_kmh > 3.0:
+		_unbelted_dist += (telemetry.speed_kmh / 3.6) * delta
+	else:
+		_unbelted_dist = 0.0
+	if not seatbelt_fastened and telemetry.speed_kmh > 3.0 and _unbelted_dist < GRACE_DISTANCE_M:
+		if hint_timer <= 0.0:
+			show_hint("Пристегните ремень — нажмите [B]", 1.5)
+	if not seatbelt_fastened and telemetry.speed_kmh > 8.5 and _unbelted_dist >= GRACE_DISTANCE_M:
 		if not _seatbelt_violation_reported:
 			_seatbelt_violation_reported = true
 			PddManager.register_violation(
@@ -411,6 +468,10 @@ func _check_safety_systems(delta: float) -> void:
 				AudioVoiceManager.play_seatbelt_chime()
 	else:
 		_seatbelt_chime_timer = 0.0
+
+	# 1b. Предупреждение о скорости ДО штрафа (штраф — при превышении на 10+ км/ч)
+	if is_instance_valid(telemetry.current_lane) and telemetry.speed_kmh > telemetry.current_lane.speed_limit_kmh + 2.0:
+		show_hint("⚠ Скорость %d км/ч — лимит %d! Отпустите газ [W]" % [int(telemetry.speed_kmh), int(telemetry.current_lane.speed_limit_kmh)], 0.6)
 
 	# 2. Контроль стеклоочистителей в дождь / снегопад [X]
 	if GameSettings.weather_mode != GameSettings.WeatherMode.CLEAR and wiper_mode == 0 and telemetry.speed_kmh > 16.0:
@@ -564,7 +625,14 @@ func _check_lighting_rules() -> void:
 	if not telemetry:
 		return
 
-	if telemetry.speed_kmh > 5.5 and not headlights_on and not _light_violation_reported:
+	if not headlights_on and telemetry.speed_kmh > 3.0:
+		_no_lights_dist += (telemetry.speed_kmh / 3.6) * get_physics_process_delta_time()
+		if _no_lights_dist < GRACE_DISTANCE_M and hint_timer <= 0.0 and seatbelt_fastened:
+			show_hint("Включите ближний свет — нажмите [L]", 1.5)
+	elif headlights_on:
+		_no_lights_dist = 0.0
+
+	if telemetry.speed_kmh > 5.5 and not headlights_on and not _light_violation_reported and _no_lights_dist >= GRACE_DISTANCE_M:
 		_light_violation_reported = true
 		if GameSettings.is_dark_time():
 			PddManager.register_violation(
@@ -606,6 +674,9 @@ func _calculate_drive_force(throttle: float) -> float:
 	if transmission == TransmissionType.AUTOMATIC:
 		var creep := 0.14 if brake < 1.0 and telemetry.speed_kmh < 7.0 else 0.0
 		var power := maxf(throttle, creep)
+		# Задний ход ограничен ~12 км/ч, как у реальной АКПП на учебной машине
+		if current_gear < 0 and telemetry.speed_kmh > 12.0:
+			power = 0.0
 		return power * max_engine_force * (1.0 if current_gear > 0 else -0.65)
 
 	var clutch_coupling := clampf(1.0 - clutch_value, 0.0, 1.0)
@@ -717,6 +788,7 @@ func _ensure_input_actions() -> void:
 		"toggle_wipers": [KEY_X],
 		"toggle_limiter": [KEY_U],
 		"toggle_diagnostics": [KEY_F3],
+		"toggle_help": [KEY_F1],
 		"gear_up": [KEY_R],
 		"gear_down": [KEY_F],
 		"toggle_camera": [KEY_C],

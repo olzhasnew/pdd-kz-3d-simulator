@@ -85,3 +85,48 @@ static func apply_environment(world_env: WorldEnvironment, sun: DirectionalLight
 		if env.fog_enabled:
 			env.fog_light_color = Color(0.05, 0.07, 0.12)
 			env.fog_density = 0.0028
+
+	_apply_visual_quality(env, sun, quality)
+
+# v8.1: «киношная» картинка — мягкие тени, объём (SSAO), реалистичная тональная кривая, лёгкая дымка вдали
+static func _apply_visual_quality(env: Environment, sun: DirectionalLight3D, quality: int) -> void:
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.0 if not GameSettings.is_dark_time() else 1.15
+	env.tonemap_white = 6.0
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.06
+
+	if env.sky and env.sky.sky_material is ProceduralSkyMaterial:
+		var sm := env.sky.sky_material as ProceduralSkyMaterial
+		sm.sun_angle_max = 25.0
+		sm.sun_curve = 0.12
+		sm.sky_curve = 0.12
+		sm.ground_curve = 0.04
+		sm.energy_multiplier = 1.0
+
+	var hq := quality == GameSettings.GraphicsQuality.HIGH
+	var mq := quality != GameSettings.GraphicsQuality.LOW
+	env.ssao_enabled = mq
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 1.6
+	env.ssao_power = 1.4
+	env.ssil_enabled = hq
+	env.ssr_enabled = hq and GameSettings.weather_mode == GameSettings.WeatherMode.RAIN # мокрый асфальт отражает огни
+
+	# Воздушная перспектива днём: дальние горы и дома чуть «тонут» в дымке
+	if not env.fog_enabled and not GameSettings.is_dark_time():
+		env.fog_enabled = true
+		env.fog_light_color = Color(0.70, 0.78, 0.88)
+		env.fog_density = 0.0012
+		env.fog_aerial_perspective = 0.6
+		env.fog_sky_affect = 0.15
+
+	if sun:
+		sun.shadow_enabled = mq
+		sun.shadow_blur = 1.5
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if hq else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun.directional_shadow_max_distance = 140.0 if hq else 80.0
+		sun.light_angular_distance = 0.6

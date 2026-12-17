@@ -79,20 +79,24 @@ static func _build_detailed_mesh(bot: TrafficCarAI, v_type: VehicleType, custom_
 	var l := 4.45
 	var wheel_r := 0.34
 	var wheelbase_half := 1.35
+	var sedan_body := false
 
 	match v_type:
 		VehicleType.SEDAN, VehicleType.TAXI_ALMATY, VehicleType.POLICE_102:
 			w = 1.80; l = 4.50
-			_box(visual, Vector3(0, 0.56, 0), Vector3(w, 0.52, l), paint_m)
-			_box(visual, Vector3(0, 1.08, 0.08), Vector3(w * 0.84, 0.48, 2.20), glass_m)
-			_box(visual, Vector3(0, 1.34, 0.08), Vector3(w * 0.80, 0.06, 1.85), paint_m)
+			# v8.1: тот же процедурный кузов седана, что и у машины игрока (перед у трафика — это -Z)
+			sedan_body = true
+			var body := Node3D.new()
+			body.rotation_degrees.y = 180.0
+			body.position.y = 0.15
+			visual.add_child(body)
+			var is_police := v_type == VehicleType.POLICE_102
+			VehicleModelFactory.build_sedan_body(body, paint_col, l, w, is_police, Color(0.08, 0.34, 0.82), false)
 			if v_type == VehicleType.TAXI_ALMATY:
-				_box(visual, Vector3(0, 1.48, 0.0), Vector3(0.55, 0.18, 0.24), _mat(Color(0.12, 0.12, 0.14)))
-				_box(visual, Vector3(0, 1.48, 0.0), Vector3(0.28, 0.20, 0.26), _mat(Color(0.98, 0.82, 0.10)))
-			elif v_type == VehicleType.POLICE_102:
-				var pol_blue := _mat(Color(0.08, 0.34, 0.82), 0.3)
-				_box(visual, Vector3(0, 0.60, 0.0), Vector3(w + 0.03, 0.16, l * 0.85), pol_blue)
-				_add_emergency_bar(bot, visual, Vector3(0, 1.46, 0.0))
+				_box(visual, Vector3(0, 1.74, 0.3), Vector3(0.55, 0.18, 0.24), _mat(Color(0.12, 0.12, 0.14)))
+				_box(visual, Vector3(0, 1.74, 0.3), Vector3(0.28, 0.20, 0.26), _mat(Color(0.98, 0.82, 0.10)))
+			elif is_police:
+				_add_emergency_bar(bot, visual, Vector3(0, 1.72, 0.3))
 
 		VehicleType.HATCHBACK:
 			w = 1.72; l = 3.85; wheelbase_half = 1.18
@@ -146,7 +150,8 @@ static func _build_detailed_mesh(bot: TrafficCarAI, v_type: VehicleType, custom_
 			visual.add_child(wh)
 
 	# Радиаторная решетка и фары (перед — это -Z в PathFollow3D!)
-	_box(visual, Vector3(0, 0.56, -l * 0.5 - 0.02), Vector3(w * 0.52, 0.24, 0.06), dark_m)
+	if not sedan_body:
+		_box(visual, Vector3(0, 0.56, -l * 0.5 - 0.02), Vector3(w * 0.52, 0.24, 0.06), dark_m)
 	var head_m := StandardMaterial3D.new()
 	head_m.albedo_color = Color(1.0, 0.96, 0.85)
 	head_m.emission_enabled = true
@@ -161,6 +166,10 @@ static func _build_detailed_mesh(bot: TrafficCarAI, v_type: VehicleType, custom_
 	bot.brake_light_material = brake_m
 
 	for sx in [-w * 0.36, w * 0.36]:
+		if sedan_body:
+			# стоп-сигналы поверх задних фонарей кузова седана
+			_box(visual, Vector3(sx * 0.95, 0.95, l * 0.5 + 0.01), Vector3(0.36, 0.12, 0.05), brake_m)
+			continue
 		_box(visual, Vector3(sx, 0.66, -l * 0.5 - 0.03), Vector3(0.32, 0.16, 0.06), head_m)
 		_box(visual, Vector3(sx, 0.70, l * 0.5 + 0.03), Vector3(0.36, 0.16, 0.06), brake_m)
 

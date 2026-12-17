@@ -455,7 +455,7 @@ anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = -415.0
-offset_top = -172.0
+offset_top = -196.0
 offset_right = -16.0
 offset_bottom = -16.0
 grow_horizontal = 0
@@ -463,12 +463,13 @@ grow_vertical = 0
 
 [node name="HelpLabel" type="Label" parent="CanvasLayer/ExamHUD/BottomRightHelp"]
 layout_mode = 2
-text = "Управление (v8.0):
-[W/S] Газ/Тормоз | [A/D] Руль | [Space] Ручник
-[B] Ремень | [Q/E] Поворот | [Z] Аварийка | [H] Сигнал
-[L/K] Фары | [X] Дворники | [U] Лимит 40/60
-[R/F] КПП | [C] Камера | [M] Зеркало | [V] 3D-повтор
-[F3] Диагностика | [Backspace] Сброс | [Esc] Меню"
+text = "Управление:
+[W] Газ | [S] Тормоз | [A/D] Руль | [Space] Ручник
+[R] Вперёд (D) | [F] Назад (R) | [Shift] Сцепление
+[B] Ремень | [L/K] Фары | [Q/E] Поворотники
+[Z] Аварийка | [H] Сигнал | [X] Дворники | [U] Лимит
+[C] Камера | [M] Зеркало | [V] Повтор | [F1] Подсказка
+[Backspace] Заново | [Esc] Меню"
 
 [node name="ViolationPopup" type="PanelContainer" parent="CanvasLayer/ExamHUD"]
 visible = false

@@ -136,8 +136,7 @@ static func _build_recessed_parallel_parking(parent: Node3D, road_half_w: float,
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(pocket_w, 0.05, pocket_len)
-	var am := StandardMaterial3D.new()
-	am.albedo_color = Color(0.14, 0.15, 0.17)
+	var am := VisualMaterials.asphalt()
 	bm.material = am
 	mi.mesh = bm
 	mi.position.y = -0.025
@@ -156,8 +155,7 @@ static func _build_recessed_parallel_parking(parent: Node3D, road_half_w: float,
 	var oc_mi := MeshInstance3D.new()
 	var oc_bm := BoxMesh.new()
 	oc_bm.size = oc_box.size
-	var cm := StandardMaterial3D.new()
-	cm.albedo_color = Color(0.58, 0.60, 0.62)
+	var cm := VisualMaterials.concrete(Color(0.60, 0.61, 0.62))
 	oc_bm.material = cm
 	oc_mi.mesh = oc_bm
 	oc_mi.position = oc_col.position
@@ -301,8 +299,7 @@ static func build_intersection(
 	return controller
 
 static func _create_curbs_and_aryks(parent: Node3D, road_width: float, length: float, open_right_parking: bool = false) -> void:
-	var curb_mat := StandardMaterial3D.new()
-	curb_mat.albedo_color = Color(0.58, 0.59, 0.61)
+	var curb_mat := VisualMaterials.concrete(Color(0.60, 0.61, 0.62))
 	var aryk_water_mat := StandardMaterial3D.new()
 	aryk_water_mat.albedo_color = Color(0.22, 0.36, 0.44)
 	aryk_water_mat.roughness = 0.2
@@ -312,7 +309,7 @@ static func _create_curbs_and_aryks(parent: Node3D, road_width: float, length: f
 			# Оставляем проем 22 м в правом бордюре для заезда в парковочный карман
 			var seg_len := (length - 22.0) * 0.5
 			for dir_z in [-1.0, 1.0]:
-				var z_mid := dir_z * (11.0 + seg_len * 0.5)
+				var z_mid: float = dir_z * (11.0 + seg_len * 0.5)
 				_add_curb_segment(parent, Vector3(road_width * 0.5 + 0.18, 0.11, z_mid), seg_len, curb_mat)
 		else:
 			_add_curb_segment(parent, Vector3(side * (road_width * 0.5 + 0.18), 0.11, 0.0), length, curb_mat)
@@ -347,7 +344,7 @@ static func _add_curb_segment(parent: Node3D, pos: Vector3, seg_len: float, mat:
 static func _create_street_lamps(parent: Node3D, road_width: float, _length: float) -> void:
 	for side in [-1.0, 1.0]:
 		for z_pos in [-24.0, 0.0, 24.0]:
-			var spawn_real_light := (z_pos == 0.0 and side > 0.0)
+			var spawn_real_light: bool = (z_pos == 0.0 and side > 0.0)
 			spawn_single_lamp(parent, Vector3(side * (road_width * 0.5 + 1.05), 0.0, z_pos), side, spawn_real_light)
 
 static func spawn_single_lamp(parent: Node3D, base_pos: Vector3, side: float, with_omni_at_night: bool) -> void:
@@ -422,17 +419,7 @@ static func _create_asphalt_and_collision(parent: Node3D, width: float, length: 
 	var mesh_inst := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(width, 0.05, length)
-	var mat := StandardMaterial3D.new()
-	match GameSettings.weather_mode:
-		GameSettings.WeatherMode.RAIN:
-			mat.albedo_color = Color(0.09, 0.10, 0.12)
-			mat.roughness = 0.22
-		GameSettings.WeatherMode.WINTER_ICE:
-			mat.albedo_color = Color(0.58, 0.64, 0.72)
-			mat.roughness = 0.30
-		_:
-			mat.albedo_color = Color(0.16, 0.17, 0.19)
-			mat.roughness = 0.85
+	var mat := VisualMaterials.asphalt()
 	mesh.material = mat
 	mesh_inst.mesh = mesh
 	mesh_inst.position.y = -0.025
@@ -442,8 +429,10 @@ static func _create_marking_line(parent: Node3D, pos: Vector3, width: float, len
 	var mesh_inst := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(width, 0.02, length)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
+	var mat: StandardMaterial3D = VisualMaterials.road_paint(color) if color.a > 0.99 else StandardMaterial3D.new()
+	if color.a <= 0.99:
+		mat.albedo_color = color
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mesh.material = mat
 	mesh_inst.mesh = mesh
 	mesh_inst.position = pos

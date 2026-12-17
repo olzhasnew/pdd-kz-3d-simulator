@@ -33,6 +33,11 @@ func _sync_cabin_visibility() -> void:
 	for node in get_tree().get_nodes_in_group("exterior_cabin_mesh"):
 		if node is Node3D:
 			node.visible = show_ext_glass
+	# Салон (руль, стойки, приборы) нужен только при виде из кабины — снаружи он «торчал» сквозь крышу
+	if target_car:
+		var cockpit := target_car.get_node_or_null("CockpitInterior3D") as Node3D
+		if cockpit:
+			cockpit.visible = not show_ext_glass
 
 func _physics_process(delta: float) -> void:
 	if not target_car:

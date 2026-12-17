@@ -19,8 +19,7 @@ static func build_autodrome(parent: Node3D, origin: Vector3) -> void:
 	var mesh_inst := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(90.0, 0.05, 140.0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.76, 0.80, 0.86) if GameSettings.weather_mode == GameSettings.WeatherMode.WINTER_ICE else Color(0.18, 0.19, 0.21)
+	var mat := VisualMaterials.asphalt()
 	mesh.material = mat
 	mesh_inst.mesh = mesh
 	mesh_inst.position.y = -0.025

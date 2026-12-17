@@ -56,6 +56,14 @@ extends Control
 var _popup_timer: float = 0.0
 var _updating_slider: bool = false
 
+# v8.1: стартовая карточка «Как поехать» и отложенный тест по билету
+var _start_panel: PanelContainer = null
+var _start_label: Label = null
+var _start_dismissed: bool = false
+var _moving_time: float = 0.0
+var _pending_quiz_code: String = ""
+var _pending_quiz_points: int = 0
+
 func _ready() -> void:
 	if violation_popup: violation_popup.visible = false
 	if result_panel: result_panel.visible = false
@@ -131,12 +139,81 @@ func _ready() -> void:
 				replay_recorder.seek_normalized(v)
 		)
 
+	_disable_keyboard_focus(self)
+	_build_start_panel()
+
 	if restart_button: restart_button.pressed.connect(_on_restart_pressed)
 	if replay_result_button: replay_result_button.pressed.connect(_on_open_replay_pressed)
 	if dashboard_button: dashboard_button.pressed.connect(_on_dashboard_pressed)
 	if menu_button: menu_button.pressed.connect(_on_menu_pressed)
 
+# Кнопки на экране не должны «перехватывать» клавиатуру: иначе после клика мышью
+# пробел/Enter нажимали кнопку вместо ручника, и казалось, что управление не работает.
+func _disable_keyboard_focus(node: Node) -> void:
+	for child in node.get_children():
+		if child is BaseButton or child is Slider:
+			(child as Control).focus_mode = Control.FOCUS_NONE
+		_disable_keyboard_focus(child)
+
+func _build_start_panel() -> void:
+	_start_panel = PanelContainer.new()
+	_start_panel.name = "StartHowToPanel"
+	_start_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_start_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	_start_panel.offset_left = 16.0
+	_start_panel.offset_right = 470.0
+	_start_panel.offset_top = -180.0
+	_start_panel.offset_bottom = 90.0
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.09, 0.16, 0.86)
+	sb.border_color = Color(0.25, 0.75, 1.0, 0.9)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(14)
+	_start_panel.add_theme_stylebox_override("panel", sb)
+	_start_label = Label.new()
+	_start_label.add_theme_font_size_override("font_size", 17)
+	_start_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_start_panel.add_child(_start_label)
+	add_child(_start_panel)
+	# В режиме «Обучение с нуля» шаги объясняет карточка урока — не дублируем
+	_start_dismissed = GameSettings.current_mode == GameSettings.GameMode.BEGINNER_TUTORIAL
+	_start_panel.visible = not _start_dismissed
+
+func _update_start_panel(delta: float) -> void:
+	if not _start_panel or not car:
+		return
+	if telemetry and telemetry.speed_kmh > 12.0:
+		_moving_time += delta
+		if _moving_time > 2.5:
+			_start_dismissed = true
+	var show := not _start_dismissed and not PddManager.is_in_replay and not PddManager.is_paused_for_quiz
+	_start_panel.visible = show
+	if not show:
+		return
+	var ok := "✔"
+	var no := "✖"
+	var touch := GameSettings.show_touch_controls
+	var lines: PackedStringArray = ["КАК ПОЕХАТЬ  (закрыть / открыть — [F1])", ""]
+	lines.append("%s  Ремень безопасности — %s" % [ok if car.seatbelt_fastened else no, "кнопка РЕМ" if touch else "[B]"])
+	lines.append("%s  Ближний свет фар — %s" % [ok if car.headlights_on else no, "кнопка ФАРЫ" if touch else "[L]"])
+	var in_d := car.current_gear > 0
+	lines.append("%s  Передача: %s — %s" % [ok if in_d else "•", "вперёд (D)" if in_d else "назад (R)", "кнопка R/D" if touch else "[R] вперёд / [F] назад"])
+	lines.append("")
+	if touch:
+		lines.append("▶ Держите ГАЗ — машина поедет (ручник снимется сам). ТОРМОЗ — остановка, ◀ РУЛЬ ▶ — поворот.")
+	else:
+		lines.append("▶ Держите [W] — машина поедет (ручник снимется сам).")
+		lines.append("   [S] — тормоз,  [A]/[D] — руль,  [Space] — ручник,  [C] — камера")
+	_start_label.text = "\n".join(lines)
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_help"):
+		_start_dismissed = not _start_dismissed
+		_moving_time = 0.0
+		if not _start_dismissed:
+			_moving_time = -999.0 # открыто вручную — не прячем автоматически
+		return
 	if event.is_action_pressed("open_replay") and replay_recorder and not PddManager.is_paused_for_quiz:
 		if replay_recorder.is_playing_replay:
 			replay_recorder.stop_replay()
@@ -180,14 +257,14 @@ func _process(delta: float) -> void:
 			gear_str = "D%d" % car.auto_display_gear
 		else:
 			gear_str = str(car.current_gear)
-		var hb_str := " | РУЧНИК [P]" if car.handbrake_engaged else ""
+		var hb_str := " | (P) РУЧНИК [Space]" if car.handbrake_engaged else ""
 		gear_label.text = "%s: %s%s" % [mode_str, gear_str, hb_str]
 
 	if car and rpm_label:
 		var bar_count := clampi(int(car.current_rpm / 600.0), 0, 11)
 		var bar := "▮".repeat(bar_count) + "▯".repeat(11 - bar_count)
 		var shift_tip := "  [▲ ПЕРЕДАЧА R!]" if car.high_rpm_shift_hint else ""
-		var engine_str := "%d об/мин" % int(car.current_rpm) if car.engine_running else "ЗАГЛОХ [R/F]"
+		var engine_str := "%d об/мин" % int(car.current_rpm) if car.engine_running else "ЗАГЛОХ: [Shift]+[W]"
 		rpm_label.text = "ДВС: %s %s%s" % [engine_str, bar, shift_tip]
 
 	if car and lights_label:
@@ -217,6 +294,15 @@ func _process(delta: float) -> void:
 	_update_diagnostics_overlay()
 
 	_update_slope_and_parking_hint()
+	_update_start_panel(delta)
+
+	# Тест по билету открываем только после остановки, а не посреди дороги
+	if _pending_quiz_code != "" and telemetry and telemetry.speed_kmh < 1.5 \
+			and not PddManager.is_paused_for_quiz and not PddManager.is_in_replay and PddManager.is_exam_active:
+		var code := _pending_quiz_code
+		_pending_quiz_code = ""
+		if theory_quiz_panel:
+			theory_quiz_panel.open_for_violation(code, _pending_quiz_points)
 
 	if _popup_timer > 0.0:
 		_popup_timer -= delta
@@ -324,6 +410,11 @@ func _update_slope_and_parking_hint() -> void:
 		if slope_parking_label: slope_parking_label.visible = false
 		return
 
+	if car.hint_text != "":
+		slope_parking_label.text = car.hint_text
+		slope_parking_label.visible = true
+		return
+
 	if car.horn_feedback_text != "":
 		slope_parking_label.text = car.horn_feedback_text
 		slope_parking_label.visible = true
@@ -397,8 +488,14 @@ func _on_violation_recorded(code: String, article: String, description: String, 
 		violation_popup.visible = true
 		_popup_timer = 5.5
 
-	if GameSettings.theory_quiz_on_violation and PddManager.is_exam_active 		and GameSettings.current_mode != GameSettings.GameMode.BEGINNER_TUTORIAL 		and points < TrafficViolation.Severity.CRITICAL and theory_quiz_panel:
-		theory_quiz_panel.open_for_violation(code, points)
+	if GameSettings.theory_quiz_on_violation and PddManager.is_exam_active \
+			and GameSettings.current_mode != GameSettings.GameMode.BEGINNER_TUTORIAL \
+			and points < TrafficViolation.Severity.CRITICAL and theory_quiz_panel:
+		# Раньше тест всплывал сразу и машина замирала посреди дороги. Теперь — после остановки.
+		_pending_quiz_code = code
+		_pending_quiz_points = points
+		if violation_text:
+			violation_text.text += "\n(Вопрос по билету откроется, когда вы остановитесь — за верный ответ вернём половину баллов)"
 
 func _on_progress_updated(completed: int, required: int, task_label: String) -> void:
 	if maneuvers_label:
@@ -464,7 +561,7 @@ func _update_diagnostics_overlay() -> void:
 	var rad_txt := ("%.1f м (%.1f с)" % [car.front_obstacle_dist_m, car.front_headway_sec]) if (car and car.front_obstacle_dist_m < 28.0) else "Свободно (>28 м)"
 	var npc_cnt := get_tree().get_nodes_in_group("pedestrians").size()
 	var bot_cnt := get_tree().get_nodes_in_group("traffic").size()
-	diagnostics_label.text = "[F3] ДИАГНОСТИКА v8.0.1\nFPS: %d (%.1f мс) | Сцепление: %.2f | ABS: %s\nКоорд: X=%.1f Y=%.1f Z=%.1f\nРадар дистанции: %s\nНПС: %d | Трафик: %d | Штрафы: %s" % [
+	diagnostics_label.text = "[F3] ДИАГНОСТИКА v8.1.0\nFPS: %d (%.1f мс) | Сцепление: %.2f | ABS: %s\nКоорд: X=%.1f Y=%.1f Z=%.1f\nРадар дистанции: %s\nНПС: %d | Трафик: %d | Штрафы: %s" % [
 		fps, frame_ms, slip, ("ВКЛ" if GameSettings.abs_enabled else "ВЫКЛ"),
 		pos.x, pos.y, pos.z, rad_txt, npc_cnt, bot_cnt,
 		FineCalculatorKZ.format_kzt(PddManager.total_fine_kzt)
