@@ -1,0 +1,34 @@
+name: Setup Godot
+description: Download (or restore from cache) the Godot editor and export templates, then import the project.
+runs:
+  using: composite
+  steps:
+    - name: Cache Godot binary & export templates
+      id: cache-godot
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.local/share/godot/export_templates
+          /tmp/godot-bin
+        key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_RELEASE }}-linux-templates
+
+    - name: Download Godot & export templates
+      if: steps.cache-godot.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_RELEASE}"
+        TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}"
+        mkdir -p /tmp/godot-bin "$TPL_DIR"
+        wget -q "$BASE/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64.zip" -O /tmp/godot.zip
+        unzip -q /tmp/godot.zip -d /tmp/godot-bin
+        mv /tmp/godot-bin/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64 "$GODOT_BIN"
+        chmod +x "$GODOT_BIN"
+        wget -q "$BASE/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_export_templates.tpz" -O /tmp/templates.tpz
+        unzip -q /tmp/templates.tpz -d /tmp/templates_raw
+        mv /tmp/templates_raw/templates/* "$TPL_DIR/"
+        rm -rf /tmp/godot.zip /tmp/templates.tpz /tmp/templates_raw
+
+    - name: Import project resources
+      shell: bash
+      run: $GODOT_BIN --headless --import
