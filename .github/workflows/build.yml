@@ -67,7 +67,9 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keys/release.keystore"
+            mkdir -p "$RUNNER_TEMP/keys"
+            # Secrets pasted on Windows often carry CR/LF, spaces or a BOM: keep only base64 characters
+            printf '%s' "$KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 --decode > "$RUNNER_TEMP/keys/release.keystore"
             echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/keys/release.keystore" >> "$GITHUB_ENV"
             echo "USE_RELEASE_SIGN=true" >> "$GITHUB_ENV"
           else
@@ -135,7 +137,13 @@ jobs:
         if: steps.check.outputs.built == 'true'
         run: |
           set -euo pipefail
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keys/release.keystore"
+          mkdir -p "$RUNNER_TEMP/keys"
+          # Secrets pasted on Windows often carry CR/LF, spaces or a BOM: keep only base64 characters
+          printf '%s' "$KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 --decode > "$RUNNER_TEMP/keys/release.keystore"
+          if ! keytool -list -keystore "$RUNNER_TEMP/keys/release.keystore" -storepass "$KEYSTORE_PASS" -alias "$KEYSTORE_USER" >/dev/null 2>&1; then
+            echo "::error::Ключ из ANDROID_KEYSTORE_BASE64 не открывается паролем ANDROID_KEYSTORE_PASSWORD с alias ANDROID_KEYSTORE_USER. Скопируйте все три секрета из вывода tools/make_upload_key целиком."
+            exit 1
+          fi
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/keys/release.keystore"
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KEYSTORE_USER"
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KEYSTORE_PASS"
