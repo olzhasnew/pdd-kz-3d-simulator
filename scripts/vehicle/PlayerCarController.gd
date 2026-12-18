@@ -454,6 +454,11 @@ func _physics_process(delta: float) -> void:
 		brake = applied_brake
 		engine_force = _calculate_drive_force(eff_throttle)
 
+	# v8.1.4: машина на тормозе/ручнике стоит намертво, без «ползания» и дрожания
+	if (handbrake_engaged or brake_input > 0.3) and eff_throttle < 0.05 and spd < 1.5:
+		linear_velocity = Vector3(0.0, minf(linear_velocity.y, 0.0), 0.0)
+		angular_velocity = Vector3(angular_velocity.x * 0.5, 0.0, angular_velocity.z * 0.5)
+
 	_update_engine_rpm(delta, eff_throttle)
 	_check_hill_rollback()
 	_apply_stability(delta)
@@ -665,12 +670,13 @@ func _process_blinker_auto_cancel(delta: float) -> void:
 
 	var steer_deg := rad_to_deg(_current_steer)
 	if GameSettings.auto_cancel_blinkers:
-		if telemetry.left_blinker and steer_deg > 11.0:
+		# угол колёс на скорости теперь меньше, поэтому порог тоже ниже
+		if telemetry.left_blinker and steer_deg > 6.0:
 			_blinker_armed_for_cancel = true
-		elif telemetry.right_blinker and steer_deg < -11.0:
+		elif telemetry.right_blinker and steer_deg < -6.0:
 			_blinker_armed_for_cancel = true
 
-		if _blinker_armed_for_cancel and absf(steer_deg) < 3.5:
+		if _blinker_armed_for_cancel and absf(steer_deg) < 2.0:
 			telemetry.left_blinker = false
 			telemetry.right_blinker = false
 			_blinker_armed_for_cancel = false

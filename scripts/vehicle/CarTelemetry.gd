@@ -18,7 +18,8 @@ func _physics_process(delta: float) -> void:
 		return
 
 	speed_kmh = car_body.linear_velocity.length() * 3.6
-	is_stopped = speed_kmh < 0.5
+	# v8.1.4: подвеска даёт микродрожание ~0.5–1 км/ч, из-за этого «остановка» раньше не засчитывалась
+	is_stopped = speed_kmh < 1.5
 
 	if _speed_violation_cooldown > 0.0:
 		_speed_violation_cooldown -= delta

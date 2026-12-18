@@ -81,7 +81,7 @@ func _physics_process(delta: float) -> void:
 			done = not car.handbrake_engaged
 			if not done and Input.get_action_strength("throttle") > 0.2 and _nudge_cooldown <= 0.0:
 				_nudge_cooldown = 4.0
-				emit_signal("tip_message", "Машина стоит на ручнике [P]! Нажмите [Space], чтобы отпустить стояночный тормоз.")
+				emit_signal("tip_message", "Машина стоит на ручнике! Нажмите [Space], чтобы отпустить стояночный тормоз.")
 
 		2: # Шаг 3: Плавный старт и разгон (проехать 18 м со скоростью 15..35 км/ч)
 			var dist := car.global_position.distance_to(_step_origin)
@@ -108,8 +108,9 @@ func _physics_process(delta: float) -> void:
 		5: # Шаг 6: Управление рулем в движении (повернуть влево [A] и вправо [D])
 			var steer_deg := rad_to_deg(car.steering)
 			if telemetry.speed_kmh > 4.0:
-				if steer_deg > 11.0: _steered_left_ok = true
-				if steer_deg < -11.0: _steered_right_ok = true
+				# порог 5°: на скорости колёса поворачиваются меньше (зависимость руля от скорости)
+				if steer_deg > 5.0: _steered_left_ok = true
+				if steer_deg < -5.0: _steered_right_ok = true
 			elif absf(steer_deg) > 10.0 and _nudge_cooldown <= 0.0:
 				_nudge_cooldown = 4.0
 				emit_signal("tip_message", "Нажмите [W], чтобы рулить именно в движении — так вырабатывается чувство габаритов.")
@@ -138,6 +139,12 @@ func _physics_process(delta: float) -> void:
 				_step_hold_timer += delta
 			else:
 				_step_hold_timer = 0.0
+				if car.handbrake_engaged and not telemetry.is_stopped and _nudge_cooldown <= 0.0:
+					_nudge_cooldown = 3.0
+					emit_signal("tip_message", "Сначала полностью остановитесь тормозом [S], потом ручник [Space].")
+				elif telemetry.is_stopped and not car.handbrake_engaged and _nudge_cooldown <= 0.0:
+					_nudge_cooldown = 3.0
+					emit_signal("tip_message", "Машина стоит — теперь поднимите ручник [Space].")
 			progress = clampf(_step_hold_timer / 1.0, 0.0, 1.0)
 			done = _step_hold_timer >= 1.0
 
