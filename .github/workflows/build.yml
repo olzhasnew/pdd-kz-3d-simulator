@@ -1,0 +1,219 @@
+name: Build Windows EXE, Android APK & Google Play AAB (Godot 4)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      deploy_google_play:
+        description: 'Выгрузить AAB в Google Play (Internal Testing)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.3"
+  GODOT_RELEASE: "stable"
+  GODOT_BIN: /tmp/godot-bin/godot
+  PACKAGE_NAME: "kz.pdd.almatysimulator"   # = package/unique_name in export_presets.cfg
+  WINDOWS_PRESET: "Windows Desktop (Автошколы РК)"
+  ANDROID_APK_PRESET: "Android APK (Тестирование на смартфоне • API 36)"
+  ANDROID_AAB_PRESET: "Android AAB (Google Play Release • API 36)"
+  WINDOWS_OUT: builds/windows/PDD_KZ_Almaty_Simulator.exe
+  ANDROID_OUT: builds/android/PDD_KZ_Almaty_Simulator_v8_0_1.apk
+  AAB_OUT: builds/android/PDD_KZ_Almaty_Simulator_v8_0_1.aab
+
+jobs:
+  build-windows:
+    name: Build Windows x64 (.exe)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-godot
+
+      - name: Export Windows release (.exe)
+        run: |
+          mkdir -p "$(dirname "$WINDOWS_OUT")"
+          $GODOT_BIN --headless --export-release "$WINDOWS_PRESET" "$WINDOWS_OUT"
+          test -s "$WINDOWS_OUT"
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDD_KZ_Almaty_Simulator_Windows_x64
+          path: ${{ env.WINDOWS_OUT }}
+          if-no-files-found: error
+
+  build-android-apk:
+    name: Build Android APK (API 36)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-godot-android
+      - uses: ./.github/actions/setup-godot
+
+      - name: Release keystore (optional)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keys/release.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/keys/release.keystore" >> "$GITHUB_ENV"
+            echo "USE_RELEASE_SIGN=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 не задан: APK будет debug-сборкой, подписанной временным ключом."
+            echo "USE_RELEASE_SIGN=false" >> "$GITHUB_ENV"
+          fi
+
+      # Target SDK 36 can only be set with a Gradle build in Godot 4.3, so the APK preset
+      # uses Gradle and the Android build template is installed into the project here.
+      - name: Export Android APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p "$(dirname "$ANDROID_OUT")"
+          MODE=--export-debug
+          [ "$USE_RELEASE_SIGN" = "true" ] && MODE=--export-release
+          $GODOT_BIN --headless --install-android-build-template $MODE "$ANDROID_APK_PRESET" "$ANDROID_OUT"
+          test -s "$ANDROID_OUT"
+
+      - name: Verify APK target SDK
+        run: |
+          BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$ANDROID_OUT")"
+          echo "$BADGING" | grep -E "^(package|minSdkVersion|sdkVersion|targetSdkVersion)"
+          echo "$BADGING" | grep -q "targetSdkVersion:'36'"
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDD_KZ_Almaty_Simulator_Android_APK
+          path: ${{ env.ANDROID_OUT }}
+          if-no-files-found: error
+
+  build-android-aab:
+    name: Build & sign Google Play AAB (API 36)
+    runs-on: ubuntu-latest
+    outputs:
+      built: ${{ steps.check.outputs.built }}
+    env:
+      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
+      KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - name: Check release keystore secrets
+        id: check
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_USER" ] && [ -n "$KEYSTORE_PASS" ]; then
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]] || [ "${{ inputs.deploy_google_play }}" = "true" ]; then
+            echo "::error::Для релизного AAB нужны секреты ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_USER и ANDROID_KEYSTORE_PASSWORD."
+            exit 1
+          else
+            echo "::warning::Секреты релизного ключа не заданы, сборка AAB пропущена."
+            echo "built=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.built == 'true'
+      - uses: ./.github/actions/setup-godot-android
+        if: steps.check.outputs.built == 'true'
+      - uses: ./.github/actions/setup-godot
+        if: steps.check.outputs.built == 'true'
+
+      - name: Export signed release AAB
+        if: steps.check.outputs.built == 'true'
+        run: |
+          set -euo pipefail
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keys/release.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/keys/release.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KEYSTORE_USER"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KEYSTORE_PASS"
+          mkdir -p "$(dirname "$AAB_OUT")"
+          $GODOT_BIN --headless --install-android-build-template --export-release "$ANDROID_AAB_PRESET" "$AAB_OUT"
+          test -s "$AAB_OUT"
+
+      - name: Verify AAB signature
+        if: steps.check.outputs.built == 'true'
+        run: |
+          OUT="$(jarsigner -verify -certs "$AAB_OUT")"
+          echo "$OUT" | grep -E "verified|CN=" | sort -u | head -5
+          echo "$OUT" | grep -q "jar verified"
+
+      - name: Upload Android AAB artifact
+        if: steps.check.outputs.built == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDD_KZ_Almaty_Simulator_Android_AAB
+          path: ${{ env.AAB_OUT }}
+          if-no-files-found: error
+
+  deploy-google-play:
+    name: Deploy AAB to Google Play (Internal Testing)
+    needs: [ build-android-aab ]
+    if: >-
+      needs.build-android-aab.outputs.built == 'true' &&
+      (startsWith(github.ref, 'refs/tags/v') || inputs.deploy_google_play)
+    runs-on: ubuntu-latest
+    env:
+      PLAY_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - name: Check Google Play service account secret
+        id: check
+        run: |
+          if [ -n "$PLAY_JSON" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Секрет GOOGLE_PLAY_SERVICE_ACCOUNT_JSON не задан, выгрузка в Google Play пропущена."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download signed AAB
+        if: steps.check.outputs.ok == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: PDD_KZ_Almaty_Simulator_Android_AAB
+          path: release-aab
+
+      - name: Upload AAB to Google Play internal track
+        if: steps.check.outputs.ok == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ env.PACKAGE_NAME }}
+          releaseFiles: release-aab/*.aab
+          track: internal
+          # Keep "draft" until the app has had its first release in Play Console, then switch to "completed".
+          status: draft
+
+  publish-release:
+    name: Create GitHub Release (on tag v*)
+    needs: [ build-windows, build-android-apk, build-android-aab ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-files/PDD_KZ_Almaty_Simulator_Windows_x64/*.exe
+            release-files/PDD_KZ_Almaty_Simulator_Android_APK/*.apk
+            release-files/PDD_KZ_Almaty_Simulator_Android_AAB/*.aab
+          generate_release_notes: true
