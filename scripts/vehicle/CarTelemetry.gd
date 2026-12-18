@@ -62,13 +62,13 @@ func _validate_lane_change(old_lane: LanePath, new_lane: LanePath) -> void:
 		)
 
 func _check_speed_limit() -> void:
-	if current_lane == null or _speed_violation_cooldown > 0.0:
+	if current_lane == null or not is_instance_valid(current_lane) or _speed_violation_cooldown > 0.0:
 		return
 
 	if speed_kmh > current_lane.speed_limit_kmh + 10.0:
 		_speed_violation_cooldown = 8.0
 		PddManager.register_violation(
-			"SPEEDING",
+			FineCalculatorKZ.speeding_code("SPEEDING", speed_kmh - current_lane.speed_limit_kmh),
 			"п. 10.2 ПДД РК",
 			"Превышение скорости (%d км/ч при лимите %d км/ч)" % [int(speed_kmh), int(current_lane.speed_limit_kmh)],
 			TrafficViolation.Severity.MODERATE

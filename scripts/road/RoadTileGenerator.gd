@@ -27,8 +27,13 @@ static func build_straight_road(
 	_create_curbs_and_aryks(root, total_width, length, has_parallel_parking_bay)
 	_create_street_lamps(root, total_width, length)
 
-	_create_marking_line(root, Vector3(-0.18, 0.015, 0.0), 0.14, length, Color(0.95, 0.85, 0.2))
-	_create_marking_line(root, Vector3(0.18, 0.015, 0.0), 0.14, length, Color(0.95, 0.85, 0.2))
+	# Двойная сплошная 1.3 — в Казахстане постоянная разметка белая (жёлтая — только временная)
+	_create_marking_line(root, Vector3(-0.18, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
+	_create_marking_line(root, Vector3(0.18, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
+	# Сплошная по краю проезжей части (1.2)
+	_create_marking_line(root, Vector3(total_width * 0.5 - 0.25, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
+	_create_marking_line(root, Vector3(-total_width * 0.5 + 0.25, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
+	_create_roadside_trees(root, total_width, length, has_bus_lane, has_parallel_parking_bay)
 
 	_create_dashed_line(root, LANE_WIDTH, length, Color.WHITE)
 	_create_dashed_line(root, -LANE_WIDTH, length, Color.WHITE)
@@ -301,8 +306,8 @@ static func build_intersection(
 static func _create_curbs_and_aryks(parent: Node3D, road_width: float, length: float, open_right_parking: bool = false) -> void:
 	var curb_mat := VisualMaterials.concrete(Color(0.60, 0.61, 0.62))
 	var aryk_water_mat := StandardMaterial3D.new()
-	aryk_water_mat.albedo_color = Color(0.22, 0.36, 0.44)
-	aryk_water_mat.roughness = 0.2
+	aryk_water_mat.albedo_color = Color(0.12, 0.17, 0.18)
+	aryk_water_mat.roughness = 0.55
 
 	for side in [-1.0, 1.0]:
 		if open_right_parking and side > 0.0:
@@ -313,13 +318,40 @@ static func _create_curbs_and_aryks(parent: Node3D, road_width: float, length: f
 				_add_curb_segment(parent, Vector3(road_width * 0.5 + 0.18, 0.11, z_mid), seg_len, curb_mat)
 		else:
 			_add_curb_segment(parent, Vector3(side * (road_width * 0.5 + 0.18), 0.11, 0.0), length, curb_mat)
+			# Арык: бетонный лоток с тёмной водой (раньше была яркая синяя полоса)
+			var gutter := MeshInstance3D.new()
+			var gm := BoxMesh.new()
+			gm.size = Vector3(0.7, 0.1, length)
+			gm.material = VisualMaterials.concrete(Color(0.5, 0.5, 0.49))
+			gutter.mesh = gm
+			gutter.position = Vector3(side * (road_width * 0.5 + 0.72), 0.05, 0.0)
+			parent.add_child(gutter)
 			var aryk_trough := MeshInstance3D.new()
 			var am := BoxMesh.new()
-			am.size = Vector3(0.42, 0.08, length)
+			am.size = Vector3(0.42, 0.02, length)
 			am.material = aryk_water_mat
 			aryk_trough.mesh = am
-			aryk_trough.position = Vector3(side * (road_width * 0.5 + 0.56), 0.04, 0.0)
+			aryk_trough.position = Vector3(side * (road_width * 0.5 + 0.72), 0.105, 0.0)
 			parent.add_child(aryk_trough)
+
+# Алматинские аллеи: тополя и карагачи вдоль арыков по обеим сторонам улицы
+static func _create_roadside_trees(parent: Node3D, road_width: float, length: float, has_bus_stop: bool, has_parking: bool) -> void:
+	var half := length * 0.5
+	for side in [-1.0, 1.0]:
+		var z := -half + 14.0
+		var i := 0
+		while z < half - 9.0:
+			var skip := false
+			for lamp_z in [-24.0, 0.0, 24.0]:
+				if absf(z - lamp_z) < 2.5: skip = true
+			if side > 0.0:
+				if has_bus_stop and absf(z - 8.0) < 5.0: skip = true
+				if has_parking and absf(z) < 13.0: skip = true
+				if absf(z - length * 0.28) < 2.5 or absf(z - length * 0.35) < 2.5: skip = true
+			if not skip:
+				AlmatyArchitectureFactory._spawn_tree(parent, Vector3(side * (road_width * 0.5 + 2.0), 0.1, z), 0 if i % 3 != 2 else 1)
+			z += 9.5
+			i += 1
 
 static func _add_curb_segment(parent: Node3D, pos: Vector3, seg_len: float, mat: Material) -> void:
 	var curb_body := StaticBody3D.new()
@@ -483,6 +515,10 @@ static func _create_stop_line(parent: Node3D, pos: Vector3, width: float, c_type
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(width, 1.5, 0.6)
+	if c_type == StopLineTrigger.ControlType.STOP_SIGN:
+		# зона остановки перед знаком STOP: 9 м до линии (машина подъезжает со стороны +z)
+		box.size = Vector3(width, 1.5, 9.0)
+		col.position = Vector3(0.0, 0.0, 4.2)
 	col.shape = box
 	trigger.add_child(col)
 	return trigger

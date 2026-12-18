@@ -76,7 +76,7 @@ alignment = 1
 [node name="TitleLabel" type="Label" parent="CenterPanel/Margin/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 19
-text = "ПДД РК 3D v8.2.0 — Алматы, Сергек 3D, Штрафы КоАП РК и ABS"
+text = "ПДД РК 3D v8.3.0 — Алматы, Сергек 3D, Штрафы КоАП РК и ABS"
 horizontal_alignment = 1
 
 [node name="ProfileRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]

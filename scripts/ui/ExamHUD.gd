@@ -240,7 +240,7 @@ func _process(delta: float) -> void:
 			speed_limit_label.text = "Учебная площадка (Обучение с нуля)"
 		elif GameSettings.current_mode == GameSettings.GameMode.AUTODROME_EXAM:
 			speed_limit_label.text = "Автодром СпецЦОН (макс. 20 км/ч)"
-		elif telemetry.current_lane:
+		elif telemetry.current_lane and is_instance_valid(telemetry.current_lane):
 			var limit := int(telemetry.current_lane.speed_limit_kmh)
 			var bus_tag := " [BUS LANE!]" if telemetry.current_lane.is_bus_lane_restricted_now() else ""
 			speed_limit_label.text = "%s • %d км/ч%s" % [telemetry.current_lane.street_name, limit, bus_tag]
@@ -562,7 +562,7 @@ func _update_diagnostics_overlay() -> void:
 	var rad_txt := ("%.1f м (%.1f с)" % [car.front_obstacle_dist_m, car.front_headway_sec]) if (car and car.front_obstacle_dist_m < 28.0) else "Свободно (>28 м)"
 	var npc_cnt := get_tree().get_nodes_in_group("pedestrians").size()
 	var bot_cnt := get_tree().get_nodes_in_group("traffic").size()
-	diagnostics_label.text = "[F3] ДИАГНОСТИКА v8.2.0\nFPS: %d (%.1f мс) | Сцепление: %.2f | ABS: %s\nКоорд: X=%.1f Y=%.1f Z=%.1f\nРадар дистанции: %s\nНПС: %d | Трафик: %d | Штрафы: %s" % [
+	diagnostics_label.text = "[F3] ДИАГНОСТИКА v8.3.0\nFPS: %d (%.1f мс) | Сцепление: %.2f | ABS: %s\nКоорд: X=%.1f Y=%.1f Z=%.1f\nРадар дистанции: %s\nНПС: %d | Трафик: %d | Штрафы: %s" % [
 		fps, frame_ms, slip, ("ВКЛ" if GameSettings.abs_enabled else "ВЫКЛ"),
 		pos.x, pos.y, pos.z, rad_txt, npc_cnt, bot_cnt,
 		FineCalculatorKZ.format_kzt(PddManager.total_fine_kzt)

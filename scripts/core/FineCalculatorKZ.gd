@@ -24,8 +24,13 @@ static func get_fine_info(code: String) -> Dictionary:
 		"NO_LEFT_BLINKER":            {"koap": "ст. 595 ч.1 КоАП РК", "mrp": 5},
 		"FORGOT_BLINKER_OFF":         {"koap": "ст. 595 ч.1 КоАП РК", "mrp": 5},
 		"WRONG_TURN_LANE":            {"koap": "ст. 595 ч.2 КоАП РК", "mrp": 5},
+		# ст. 592 КоАП РК (2026): +10..20 км/ч — 5 МРП, +20..40 — 10 МРП, свыше +40 — 20 МРП
 		"SPEEDING":                   {"koap": "ст. 592 ч.1 КоАП РК", "mrp": 5},
+		"SPEEDING_20":                {"koap": "ст. 592 ч.2 КоАП РК", "mrp": 10},
+		"SPEEDING_40":                {"koap": "ст. 592 ч.3 КоАП РК", "mrp": 20},
 		"SERGEK_SPEEDING":            {"koap": "ст. 592 ч.1 КоАП РК (Сергек)", "mrp": 5},
+		"SERGEK_SPEEDING_20":         {"koap": "ст. 592 ч.2 КоАП РК (Сергек)", "mrp": 10},
+		"SERGEK_SPEEDING_40":         {"koap": "ст. 592 ч.3 КоАП РК (Сергек)", "mrp": 20},
 		"BUS_LANE":                   {"koap": "ст. 601 ч.1 КоАП РК", "mrp": 3},
 		"SERGEK_BUS_LANE":            {"koap": "ст. 601 ч.1 КоАП РК (Сергек)", "mrp": 3},
 		"STOP_ON_BUS_LANE":           {"koap": "ст. 597 ч.1 КоАП РК", "mrp": 5},
@@ -63,6 +68,14 @@ static func get_fine_info(code: String) -> Dictionary:
 		}
 
 	return {"koap": "Регламент СпецЦОН РК", "mrp": 0, "kzt": 0, "kzt_50": 0}
+
+# Код нарушения скорости по величине превышения (полосы штрафов ст. 592 КоАП РК)
+static func speeding_code(prefix: String, excess_kmh: float) -> String:
+	if excess_kmh > 40.0:
+		return prefix + "_40"
+	if excess_kmh > 20.0:
+		return prefix + "_20"
+	return prefix
 
 static func sum_violations_kzt(violation_list: Array) -> Dictionary:
 	var total_mrp := 0

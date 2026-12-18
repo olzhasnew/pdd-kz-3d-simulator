@@ -9,6 +9,8 @@ var shots := [
 	{"name": "car_top", "pos": Vector3(3.5, 3.4, -4.0), "look": Vector3(0, 0.8, 0)},
 	{"name": "car_rear", "pos": Vector3(-1.2, 1.0, -5.0), "look": Vector3(0, 0.7, 0)},
 	{"name": "car_close", "pos": Vector3(1.0, 0.8, 4.8), "look": Vector3(0, 0.4, 1.5)},
+	{"name": "aerial", "pos": Vector3(30.0, 45.0, -60.0), "look": Vector3(0, 0, 40.0)},
+	{"name": "street_w", "pos": Vector3(-2.0, 2.0, 6.0), "look": Vector3(-8.0, 1.5, -40.0)},
 	{"name": "street", "pos": Vector3(4.0, 3.5, -14.0), "look": Vector3(0, 1.0, 30.0)},
 ]
 var idx := 0

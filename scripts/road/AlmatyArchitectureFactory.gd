@@ -8,10 +8,11 @@ enum BlockDistrict {
 	MODERN_BUSINESS_ALMATY  # Современные БЦ/ЖК + Банк + СпецЦОН + сквер
 }
 
-static func build_almaty_block(parent: Node3D, center: Vector3, size_x: float, size_z: float, district: BlockDistrict) -> void:
+static func build_almaty_block(parent: Node3D, center: Vector3, size_x: float, size_z: float, district: BlockDistrict, yaw_deg: float = 0.0) -> void:
 	var root := StaticBody3D.new()
 	root.name = "AlmatyBlock_%d" % int(district)
 	root.position = center
+	root.rotation_degrees.y = yaw_deg
 	parent.add_child(root)
 
 	var is_winter := GameSettings.is_winter_season()
@@ -385,6 +386,47 @@ static func _build_mountain_ridge(low_col: Color) -> MeshInstance3D:
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
+
+# v8.3: силуэт города до горизонта (дальние дома без коллизий, одним MultiMesh — почти бесплатно)
+static func build_distant_skyline(parent: Node3D, center: Vector3) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var box := BoxMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.9
+	box.material = mat
+	mm.mesh = box
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	var items: Array = []
+	for ring in range(3):
+		var radius := 330.0 + ring * 70.0
+		var count := 70 + ring * 20
+		for i in range(count):
+			var ang := TAU * float(i) / float(count) + rng.randf_range(-0.02, 0.02)
+			var r := radius + rng.randf_range(-20.0, 20.0)
+			var pos := center + Vector3(cos(ang) * r, 0.0, sin(ang) * r)
+			# не закрываем Кок-Тобе и горы на юго-востоке
+			if pos.z > 200.0 and pos.x > 60.0:
+				continue
+			var w := rng.randf_range(14.0, 30.0)
+			var d := rng.randf_range(12.0, 22.0)
+			var h := rng.randf_range(9.0, 28.0) + (18.0 if rng.randf() < 0.15 else 0.0)
+			var xf := Transform3D(Basis(Vector3.UP, ang).scaled(Vector3(w, h, d)), pos + Vector3(0, h * 0.5 - 0.1, 0))
+			var shade := rng.randf_range(0.62, 0.86)
+			var tint := Color(shade, shade * rng.randf_range(0.95, 1.02), shade * rng.randf_range(0.96, 1.06))
+			items.append([xf, tint])
+	mm.instance_count = items.size()
+	for i in range(items.size()):
+		mm.set_instance_transform(i, items[i][0])
+		mm.set_instance_color(i, items[i][1])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "DistantSkyline"
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mmi)
 
 static func spawn_bus_stop(parent: Node3D, pos: Vector3) -> void:
 	var s := Node3D.new()

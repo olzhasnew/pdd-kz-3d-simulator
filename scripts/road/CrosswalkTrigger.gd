@@ -20,9 +20,16 @@ func _on_body_entered(body: Node3D) -> void:
 	if not telemetry:
 		return
 
-	if _pedestrians_on_crossing.size() > 0 and telemetry.speed_kmh > 3.0:
+	# v8.3: учитываем только пешеходов на пути машины (своя и соседняя полоса),
+	# а не человека на дальней стороне широкого проспекта за двойной сплошной
+	var car_local := to_local(body.global_position)
+	var in_path: Array[Node3D] = []
+	for p in _pedestrians_on_crossing:
+		if is_instance_valid(p) and absf(to_local(p.global_position).x - car_local.x) < 5.5:
+			in_path.append(p)
+	if in_path.size() > 0 and telemetry.speed_kmh > 3.0:
 		# Проверяем наличие слепого пешехода с белой тростью (приоритет всегда — п. 14.5 ПДД РК!)
-		for p in _pedestrians_on_crossing:
+		for p in in_path:
 			if p is PedestrianWalker and p.is_blind:
 				PddManager.register_violation(
 					"BLIND_PEDESTRIAN_YIELD",

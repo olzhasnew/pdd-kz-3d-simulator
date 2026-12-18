@@ -45,7 +45,7 @@ func _on_vehicle_passed(body: Node3D) -> void:
 	if car.telemetry.speed_kmh > speed_limit_kmh + 10.0:
 		caught = true
 		PddManager.register_violation(
-			"SERGEK_SPEEDING",
+			FineCalculatorKZ.speeding_code("SERGEK_SPEEDING", car.telemetry.speed_kmh - speed_limit_kmh),
 			"п. 10.2 ПДД РК (Камера «Сергек»)",
 			"%s: превышение скорости %d км/ч при лимите %d км/ч" % [gantry_title, int(car.telemetry.speed_kmh), int(speed_limit_kmh)],
 			TrafficViolation.Severity.MODERATE,

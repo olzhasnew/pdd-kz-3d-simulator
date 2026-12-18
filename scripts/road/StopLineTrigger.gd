@@ -16,12 +16,19 @@ enum LightState { GREEN, GREEN_BLINKING, YELLOW, RED }
 
 var _car_stopped_timer: float = 0.0
 var _car_inside: CarTelemetry = null
+var _last_light: LightState = LightState.RED
+var _light_age: float = 0.0
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 
 func _physics_process(delta: float) -> void:
+	if current_light != _last_light:
+		_last_light = current_light
+		_light_age = 0.0
+	else:
+		_light_age += delta
 	if PddManager.is_paused_for_quiz or PddManager.is_in_replay:
 		return
 	if _car_inside and _car_inside.is_stopped:
@@ -71,7 +78,11 @@ func _on_body_entered(body: Node3D) -> void:
 
 	# 3. Обычный светофор или знак 2.5 STOP
 	if control_type == ControlType.TRAFFIC_LIGHT:
-		if current_light == LightState.RED or current_light == LightState.YELLOW:
+		# п. 5 ПДД РК: на жёлтый можно продолжить движение, если остановиться можно только
+		# экстренным торможением (≈ 5 м/с²). Раньше любой проезд на жёлтый = провал экзамена.
+		var v_mps := telemetry.speed_kmh / 3.6
+		var yellow_ok := current_light == LightState.YELLOW and _light_age < maxf(1.0, v_mps / 5.0)
+		if current_light == LightState.RED or (current_light == LightState.YELLOW and not yellow_ok):
 			PddManager.register_violation(
 				"RED_LIGHT",
 				"Раздел 5, п. 2 / п. 5 ПДД РК",
@@ -79,17 +90,23 @@ func _on_body_entered(body: Node3D) -> void:
 				TrafficViolation.Severity.CRITICAL
 			)
 	elif control_type == ControlType.STOP_SIGN:
+		# v8.3: зона знака STOP — 9 м перед стоп-линией. Остановились в ней хоть раз — правило выполнено.
+		# Раньше штраф давался в момент касания линии, даже если водитель как раз тормозил до полной остановки.
 		_car_inside = telemetry
-		if not telemetry.is_stopped and _car_stopped_timer < 0.35:
+		_car_stopped_timer = 0.0
+
+func _on_body_exited(body: Node3D) -> void:
+	var telemetry := body.get_node_or_null("CarTelemetry") as CarTelemetry
+	if telemetry == null or telemetry != _car_inside:
+		return
+	if control_type == ControlType.STOP_SIGN and active_railway == null and active_regulator == null:
+		var moving_on := body is RigidBody3D and (body as RigidBody3D).linear_velocity.dot(global_transform.basis.z) < 0.0
+		if moving_on and _car_stopped_timer < 0.35:
 			PddManager.register_violation(
 				"STOP_SIGN_IGNORED",
 				"Знак 2.5 ПДД РК",
 				"Проезд знака «STOP» без обязательной полной остановки перед стоп-линией",
 				TrafficViolation.Severity.CRITICAL
 			)
-
-func _on_body_exited(body: Node3D) -> void:
-	var telemetry := body.get_node_or_null("CarTelemetry") as CarTelemetry
-	if telemetry == _car_inside:
-		_car_inside = null
-		_car_stopped_timer = 0.0
+	_car_inside = null
+	_car_stopped_timer = 0.0

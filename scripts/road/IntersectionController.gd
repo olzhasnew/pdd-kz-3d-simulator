@@ -110,12 +110,14 @@ func _on_body_exited(body: Node3D) -> void:
 		if actual_turn != instructor.expected_turn:
 			instructor.has_active_task = false
 			instructor.emit_signal("maneuver_completed", false)
-			PddManager.register_violation(
-				"MISSED_INSTRUCTION",
-				"Регламент СпецЦОНа",
-				"Невыполнение указания экзаменатора на перекрестке",
-				TrafficViolation.Severity.MODERATE
-			)
+			# в свободной практике указания — только подсказки, не ошибка
+			if GameSettings.current_mode != GameSettings.GameMode.FREE_DRIVE:
+				PddManager.register_violation(
+					"MISSED_INSTRUCTION",
+					"Регламент СпецЦОНа",
+					"Невыполнение указания экзаменатора на перекрестке",
+					TrafficViolation.Severity.MODERATE
+				)
 		else:
 			instructor.has_active_task = false
 			instructor.emit_signal("maneuver_completed", true)
@@ -140,7 +142,10 @@ func _check_right_of_way(player_body: Node3D, telemetry: CarTelemetry) -> void:
 		if dist > 24.0:
 			continue
 
-		if priority_mode == PriorityMode.ROUNDABOUT_ENTRY and not telemetry.is_stopped and telemetry.speed_kmh > 8.0:
+		# п. 13.11-1: уступать только тем, кто уже едет по кольцу рядом с нами,
+		# а не любой машине в 24 м (раньше это была мгновенная ошибка экзамена)
+		var on_circle := traffic_car.global_position.distance_to(global_position) < 13.0 and dist < 15.0
+		if priority_mode == PriorityMode.ROUNDABOUT_ENTRY and on_circle and not telemetry.is_stopped and telemetry.speed_kmh > 8.0:
 			PddManager.register_violation(
 				"ROUNDABOUT_YIELD",
 				"п. 13.11-1 ПДД РК",

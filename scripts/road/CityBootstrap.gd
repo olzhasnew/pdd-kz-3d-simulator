@@ -146,6 +146,13 @@ func _build_almaty_city_network() -> void:
 	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(step * 0.5, 0.0, -step * 0.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.HOTEL_KAZAKHSTAN_DOSTYK)
 	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 0.5, 0.0, step * 0.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.SOVIET_MICRODISTRICT)
 	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(step * 0.5, 0.0, step * 0.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.MODERN_BUSINESS_ALMATY)
+	# v8.3: внешние кварталы — у крайних улиц больше нет пустого поля с одной стороны
+	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 1.5, 0.0, -step * 0.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.SOVIET_MICRODISTRICT, 180.0)
+	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 1.5, 0.0, step * 0.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.MODERN_BUSINESS_ALMATY, 90.0)
+	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 0.5, 0.0, step * 1.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.GOLDEN_SQUARE_STALINKA, 180.0)
+	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(step * 0.5, 0.0, step * 1.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.SOVIET_MICRODISTRICT, 90.0)
+	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 1.5, 0.0, step * 1.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.MODERN_BUSINESS_ALMATY, 270.0)
+	AlmatyArchitectureFactory.build_distant_skyline(self, Vector3(40.0, 0.0, 20.0))
 
 	# 3. Улицы Алматы
 	var r_abylai_1 := RoadTileGenerator.build_straight_road(self, "AbylaiKhan_1", "пр. Абылай хана", Vector3(-step, 0, step * 0.5), 0.0, 80.0, false, 60.0, StopLineTrigger.ControlType.STOP_SIGN)
