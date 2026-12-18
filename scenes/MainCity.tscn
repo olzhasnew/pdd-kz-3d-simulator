@@ -110,7 +110,7 @@ camera = NodePath("../SmoothFollowCamera")
 transform = Transform3D(-1, 0, -8.74228e-08, 0, 1, 0, 8.74228e-08, 0, -1, -93.125, 0.65, 79)
 mass = 1350.0
 center_of_mass_mode = 1
-center_of_mass = Vector3(0, -0.35, 0)
+center_of_mass = Vector3(0, -0.45, 0)
 script = ExtResource("2_car")
 telemetry = NodePath("CarTelemetry")
 smooth_camera = NodePath("../SmoothFollowCamera")
@@ -163,7 +163,7 @@ wheel_radius = 0.36
 wheel_rest_length = 0.18
 wheel_friction_slip = 3.2
 suspension_travel = 0.25
-suspension_stiffness = 45.0
+suspension_stiffness = 62.0
 damping_compression = 0.85
 damping_relaxation = 0.9
 
@@ -179,7 +179,7 @@ wheel_radius = 0.36
 wheel_rest_length = 0.18
 wheel_friction_slip = 3.2
 suspension_travel = 0.25
-suspension_stiffness = 45.0
+suspension_stiffness = 62.0
 damping_compression = 0.85
 damping_relaxation = 0.9
 
@@ -194,7 +194,7 @@ wheel_radius = 0.36
 wheel_rest_length = 0.18
 wheel_friction_slip = 3.2
 suspension_travel = 0.25
-suspension_stiffness = 45.0
+suspension_stiffness = 62.0
 damping_compression = 0.85
 damping_relaxation = 0.9
 
@@ -209,7 +209,7 @@ wheel_radius = 0.36
 wheel_rest_length = 0.18
 wheel_friction_slip = 3.2
 suspension_travel = 0.25
-suspension_stiffness = 45.0
+suspension_stiffness = 62.0
 damping_compression = 0.85
 damping_relaxation = 0.9
 

@@ -63,7 +63,15 @@ var hint_text: String = ""
 var hint_timer: float = 0.0
 var _unbelted_dist: float = 0.0
 var _no_lights_dist: float = 0.0
-const GRACE_DISTANCE_M := 35.0 # сколько метров даём проехать, прежде чем засчитать забытый ремень/фары
+const GRACE_DISTANCE_M := 35.0
+
+# v8.1.3: страховка от вылета за карту и переворота
+const MAP_MIN := Vector2(-200.0, -260.0) # (x, z)
+const MAP_MAX := Vector2(300.0, 290.0)
+var _safe_xform: Transform3D = Transform3D.IDENTITY
+var _has_safe_xform: bool = false
+var _safe_timer: float = 0.0
+var _flipped_timer: float = 0.0 # сколько метров даём проехать, прежде чем засчитать забытый ремень/фары
 
 func show_hint(text: String, seconds: float = 3.5) -> void:
 	hint_text = text
@@ -359,6 +367,8 @@ func _physics_process(delta: float) -> void:
 		if hint_timer <= 0.0:
 			hint_text = ""
 
+	_check_out_of_bounds(delta)
+
 	if PddManager.is_paused_for_quiz or PddManager.is_in_replay or not PddManager.is_exam_active:
 		engine_force = 0.0
 		brake = max_brake_force
@@ -423,7 +433,8 @@ func _physics_process(delta: float) -> void:
 					AudioVoiceManager.play_tire_screech()
 
 	# Руль зависит от скорости: на парковке — полный угол, на 80+ км/ч — около трети, чтобы машину не «бросало»
-	var speed_steer_factor := lerpf(1.0, 0.35, clampf(spd / 85.0, 0.0, 1.0))
+	# v8.1.3: как у настоящей машины — на скорости поворот руля даёт гораздо меньший угол колёс
+	var speed_steer_factor := 1.0 / (1.0 + pow(spd / 24.0, 2.0))
 	var target_steer := deg_to_rad(max_steer_angle_deg) * axis_steer * steer_authority * speed_steer_factor
 	var eff_steer_speed := steer_speed * clampf(GameSettings.steer_sensitivity, 0.5, 1.8)
 	if absf(axis_steer) < 0.05:
@@ -445,6 +456,61 @@ func _physics_process(delta: float) -> void:
 
 	_update_engine_rpm(delta, eff_throttle)
 	_check_hill_rollback()
+	_apply_stability(delta)
+
+# v8.1.3: стабилизатор поперечной устойчивости и прижим — машина не раскачивается и не «плавает»
+func _apply_stability(_delta: float) -> void:
+	var b := global_transform.basis
+	var fwd := b.z.normalized()
+	var roll_rate := angular_velocity.dot(fwd)
+	var roll := asin(clampf(b.x.y, -1.0, 1.0)) # наклон поперечной оси
+	apply_torque(fwd * (roll * mass * 9.0 - roll_rate * mass * 1.6))
+	var pitch_axis := b.x.normalized()
+	var pitch_rate := angular_velocity.dot(pitch_axis)
+	apply_torque(-pitch_axis * pitch_rate * mass * 0.8)
+	# Лёгкий прижим, растущий со скоростью
+	var v := linear_velocity.length()
+	apply_central_force(-b.y * mass * 0.004 * v * v)
+
+func _check_out_of_bounds(delta: float) -> void:
+	var pos := global_position
+	var upright := global_transform.basis.y.y
+	# Запоминаем последнее «хорошее» положение: на дороге, колёсами вниз, в пределах карты
+	_safe_timer += delta
+	if _safe_timer >= 0.5:
+		_safe_timer = 0.0
+		var on_road := telemetry != null and is_instance_valid(telemetry.current_lane)
+		if on_road and upright > 0.9 and pos.y > -1.0 and _inside_map(pos):
+			_safe_xform = global_transform
+			_has_safe_xform = true
+
+	var lost := pos.y < -3.0 or not _inside_map(pos)
+	if upright < 0.35:
+		_flipped_timer += delta
+	else:
+		_flipped_timer = 0.0
+	if lost or _flipped_timer > 2.0:
+		_flipped_timer = 0.0
+		_recover_to_road("Машина за пределами карты — возвращаем на дорогу" if lost else "Машина перевернулась — ставим обратно на колёса")
+
+func _inside_map(pos: Vector3) -> bool:
+	return pos.x > MAP_MIN.x and pos.x < MAP_MAX.x and pos.z > MAP_MIN.y and pos.z < MAP_MAX.y
+
+func _recover_to_road(reason: String) -> void:
+	var xf := _safe_xform if _has_safe_xform else Transform3D(Basis.from_euler(spawn_rotation_deg * PI / 180.0), spawn_position)
+	# Только поворот вокруг вертикали, без крена
+	var fwd := xf.basis.z
+	fwd.y = 0.0
+	if fwd.length() < 0.01:
+		fwd = Vector3.FORWARD
+	var yaw := atan2(fwd.x, fwd.z)
+	global_transform = Transform3D(Basis(Vector3.UP, yaw), xf.origin + Vector3.UP * 0.6)
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	_current_steer = 0.0
+	if smooth_camera:
+		smooth_camera.snap_to_target()
+	show_hint(reason, 3.0)
 
 func _check_safety_systems(delta: float) -> void:
 	if not telemetry:

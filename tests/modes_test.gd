@@ -1,6 +1,6 @@
 extends SceneTree
 # Loads MainCity in every game mode, drives forward a bit, reports errors via the log.
-var mode := 3
+var mode := 0
 var frames := 0
 var scn: Node = null
 func _initialize() -> void:

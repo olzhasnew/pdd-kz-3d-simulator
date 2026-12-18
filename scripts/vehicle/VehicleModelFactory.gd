@@ -416,8 +416,8 @@ static func _upgrade_wheels(car: Node3D) -> void:
 		if not mi:
 			continue
 		var tire_mesh := CylinderMesh.new()
-		tire_mesh.top_radius = 0.34
-		tire_mesh.bottom_radius = 0.34
+		tire_mesh.top_radius = 0.355
+		tire_mesh.bottom_radius = 0.355
 		tire_mesh.height = 0.22
 		tire_mesh.radial_segments = 28
 		tire_mesh.material = tire
@@ -425,8 +425,8 @@ static func _upgrade_wheels(car: Node3D) -> void:
 		# Бортик шины (скругление)
 		var bead := MeshInstance3D.new()
 		var tor := TorusMesh.new()
-		tor.inner_radius = 0.27
-		tor.outer_radius = 0.36
+		tor.inner_radius = 0.28
+		tor.outer_radius = 0.37
 		tor.rings = 24
 		tor.ring_segments = 8
 		tor.material = tire

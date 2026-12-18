@@ -17,6 +17,7 @@ static func build_almaty_block(parent: Node3D, center: Vector3, size_x: float, s
 	var is_winter := GameSettings.is_winter_season()
 	var ground_col := _season_ground_color()
 	_box(root, Vector3(0, 0.04, 0), Vector3(size_x, 0.12, size_z), VisualMaterials.grass(ground_col))
+	_add_box_collision(root, Transform3D(Basis(), Vector3(0, 0.04, 0)), Vector3(size_x, 0.12, size_z))
 
 	var walk_col := Color(0.78, 0.82, 0.88) if is_winter else Color(0.58, 0.56, 0.53)
 	_box(root, Vector3(0, 0.08, -size_z * 0.47), Vector3(size_x, 0.06, 4.2), VisualMaterials.concrete(walk_col))
@@ -285,6 +286,14 @@ static func build_alatau_mountains_backdrop(parent: Node3D) -> void:
 	ground.position = Vector3(0.0, -0.12, 0.0)
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	backdrop.add_child(ground)
+	# Твёрдая земля под всей картой: съехав с дороги, машина едет по траве, а не падает в пустоту
+	var ground_body := StaticBody3D.new()
+	ground_body.name = "SteppeGroundCollision"
+	var gcs := CollisionShape3D.new()
+	gcs.shape = WorldBoundaryShape3D.new()
+	gcs.position.y = -0.12
+	ground_body.add_child(gcs)
+	backdrop.add_child(ground_body)
 
 	# Холм Кок-Тобе с телебашней
 	_sphere(backdrop, Vector3(185.0, -6.0, 265.0), Vector3(95.0, 52.0, 80.0), VisualMaterials.grass(hill_col))
@@ -404,6 +413,7 @@ static func _spawn_tree(parent: Node3D, pos: Vector3, tree_kind: int) -> void:
 	var leaf_mat := _mat(leaf_col, 0.9)
 
 	_cyl(t, Vector3(0, 1.6, 0), 0.16, 0.24, 3.2, trunk_mat)
+	_add_box_collision(t, Transform3D(Basis(), Vector3(0, 1.6, 0)), Vector3(0.45, 3.2, 0.45))
 	# v8.1: кроны из нескольких сфер вместо одного куба/конуса — выглядят живее
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(absf(pos.x * 73.0 + pos.z * 31.0)) + tree_kind
@@ -487,6 +497,26 @@ static func _box(parent: Node3D, pos: Vector3, sz: Vector3, m: Material) -> void
 	mi.mesh = bm
 	mi.position = pos
 	parent.add_child(mi)
+	# v8.1.3: здания и крупные объекты твёрдые — сквозь них больше нельзя проехать
+	if sz.x >= 1.0 and sz.z >= 1.0 and sz.y >= 1.2:
+		_add_box_collision(parent, Transform3D(Basis(), pos), sz)
+
+# Добавляет коллизию к ближайшему физическому телу-предку (учитывая смещения промежуточных узлов)
+static func _add_box_collision(parent: Node3D, local_xf: Transform3D, sz: Vector3) -> void:
+	var xf := local_xf
+	var node: Node = parent
+	while node and not (node is CollisionObject3D):
+		if node is Node3D:
+			xf = (node as Node3D).transform * xf
+		node = node.get_parent()
+	if not node:
+		return
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = sz
+	cs.shape = shape
+	cs.transform = xf
+	node.add_child(cs)
 
 static func _cyl(parent: Node3D, pos: Vector3, r_top: float, r_bot: float, h: float, m: Material) -> void:
 	var mi := MeshInstance3D.new()
