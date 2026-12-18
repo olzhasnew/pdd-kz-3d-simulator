@@ -63,6 +63,14 @@ var _start_dismissed: bool = false
 var _moving_time: float = 0.0
 var _pending_quiz_code: String = ""
 var _pending_quiz_points: int = 0
+# v8.4: «чистый» экран — подробности только по F1 или на пару секунд, когда что-то меняется
+var _help_open: bool = false
+var _f1_hint: Label = null
+var _instr_timer: float = 9.0
+var _cam_name_last: String = ""
+var _cam_timer: float = 0.0
+var _mirror_text_last: String = ""
+var _mirror_timer: float = 3.0
 
 func _ready() -> void:
 	if violation_popup: violation_popup.visible = false
@@ -150,6 +158,9 @@ func _ready() -> void:
 	if dashboard_button: dashboard_button.pressed.connect(_on_dashboard_pressed)
 	if menu_button: menu_button.pressed.connect(_on_menu_pressed)
 	_build_city_drive_button()
+	_build_f1_hint()
+	if speed_label:
+		speed_label.add_theme_font_size_override("font_size", 28)
 
 # Кнопки на экране не должны «перехватывать» клавиатуру: иначе после клика мышью
 # пробел/Enter нажимали кнопку вместо ручника, и казалось, что управление не работает.
@@ -211,12 +222,62 @@ func _update_start_panel(delta: float) -> void:
 		lines.append("   [S] — тормоз,  [A]/[D] — руль,  [Space] — ручник,  [C] — камера")
 	_start_label.text = "\n".join(lines)
 
+func _build_f1_hint() -> void:
+	_f1_hint = Label.new()
+	_f1_hint.name = "F1Hint"
+	_f1_hint.text = "[F1] — управление и подсказки"
+	_f1_hint.add_theme_font_size_override("font_size", 13)
+	_f1_hint.modulate = Color(1, 1, 1, 0.6)
+	_f1_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_f1_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_f1_hint.offset_left = -240.0
+	_f1_hint.offset_top = -30.0
+	_f1_hint.offset_right = -14.0
+	_f1_hint.offset_bottom = -10.0
+	_f1_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	add_child(_f1_hint)
+	_apply_help_visibility()
+
+func _apply_help_visibility() -> void:
+	var help := get_node_or_null("BottomRightHelp") as Control
+	if help:
+		help.visible = _help_open
+	if _f1_hint:
+		_f1_hint.visible = not _help_open and not GameSettings.show_touch_controls
+
+func _show_instructor_panel(seconds: float = 8.0) -> void:
+	_instr_timer = seconds
+	if instructor_label and instructor_label.get_parent() is Control:
+		(instructor_label.get_parent() as Control).visible = true
+
+func _update_compact_hud(delta: float) -> void:
+	# Панель инструктора — только пока есть свежее указание
+	if instructor_label and instructor_label.get_parent() is Control:
+		_instr_timer -= delta
+		var panel := instructor_label.get_parent() as Control
+		panel.visible = _instr_timer > 0.0 or _help_open
+	# Подпись зеркала — 2.5 с после смены режима
+	if mirror_label:
+		if mirror_label.text != _mirror_text_last:
+			_mirror_text_last = mirror_label.text
+			_mirror_timer = 2.5
+		_mirror_timer -= delta
+		mirror_label.visible = _mirror_timer > 0.0 or _help_open
+	# Нижняя левая панель подстраивает высоту под видимые строки
+	var bl := get_node_or_null("BottomLeftPanel") as Control
+	if bl:
+		bl.offset_top = bl.offset_bottom - bl.get_combined_minimum_size().y
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_help"):
-		_start_dismissed = not _start_dismissed
-		_moving_time = 0.0
-		if not _start_dismissed:
-			_moving_time = -999.0 # открыто вручную — не прячем автоматически
+		_help_open = not _help_open
+		_apply_help_visibility()
+		_start_dismissed = not _help_open
+		if GameSettings.current_mode == GameSettings.GameMode.BEGINNER_TUTORIAL and not _help_open:
+			_start_dismissed = true
+		if _help_open:
+			_moving_time = -999.0
+			return
 		return
 	if event.is_action_pressed("open_replay") and replay_recorder and not PddManager.is_paused_for_quiz:
 		if replay_recorder.is_playing_replay:
@@ -236,7 +297,13 @@ func _process(delta: float) -> void:
 
 	if telemetry and speed_label:
 		var cam_name := car.smooth_camera.get_mode_name() if (car and car.smooth_camera) else ""
-		speed_label.text = "%d км/ч  |  Камера [C]: %s" % [int(telemetry.speed_kmh), cam_name]
+		if cam_name != _cam_name_last:
+			_cam_timer = 2.0 if _cam_name_last != "" else 0.0
+			_cam_name_last = cam_name
+		_cam_timer -= delta
+		speed_label.text = "%d км/ч" % int(telemetry.speed_kmh)
+		if _cam_timer > 0.0 or _help_open:
+			speed_label.text += "   Камера [C]: %s" % cam_name
 
 	if telemetry and speed_limit_label:
 		if GameSettings.current_mode == GameSettings.GameMode.BEGINNER_TUTORIAL:
@@ -246,7 +313,7 @@ func _process(delta: float) -> void:
 		elif telemetry.current_lane and is_instance_valid(telemetry.current_lane):
 			var limit := int(telemetry.current_lane.speed_limit_kmh)
 			var bus_tag := " [BUS LANE!]" if telemetry.current_lane.is_bus_lane_restricted_now() else ""
-			speed_limit_label.text = "%s • %d км/ч%s" % [telemetry.current_lane.street_name, limit, bus_tag]
+			speed_limit_label.text = "%s • лимит %d%s" % [telemetry.current_lane.street_name, limit, bus_tag]
 		else:
 			speed_limit_label.text = "Алматы • Перекресток (60 км/ч)"
 
@@ -261,8 +328,8 @@ func _process(delta: float) -> void:
 			gear_str = "D%d" % car.auto_display_gear
 		else:
 			gear_str = str(car.current_gear)
-		var hb_str := " | (P) РУЧНИК [Space]" if car.handbrake_engaged else ""
-		gear_label.text = "%s: %s%s" % [mode_str, gear_str, hb_str]
+		var hb_str := "   (P) ручник — [Space]" if car.handbrake_engaged else ""
+		gear_label.text = ("%s: %s%s" % [mode_str, gear_str, hb_str]) if _help_open else ("%s%s" % [gear_str, hb_str])
 
 	if car and rpm_label:
 		var bar_count := clampi(int(car.current_rpm / 600.0), 0, 11)
@@ -270,6 +337,8 @@ func _process(delta: float) -> void:
 		var shift_tip := "  [▲ ПЕРЕДАЧА R!]" if car.high_rpm_shift_hint else ""
 		var engine_str := "%d об/мин" % int(car.current_rpm) if car.engine_running else "ЗАГЛОХ: [Shift]+[W]"
 		rpm_label.text = "ДВС: %s %s%s" % [engine_str, bar, shift_tip]
+		rpm_label.visible = _help_open or not car.engine_running or car.high_rpm_shift_hint \
+				or car.transmission != PlayerCarController.TransmissionType.AUTOMATIC
 
 	if car and lights_label:
 		if car.high_beam_on:
@@ -278,6 +347,8 @@ func _process(delta: float) -> void:
 			lights_label.text = "Фары [L/K]: Ближний свет ВКЛ"
 		else:
 			lights_label.text = "Фары [L/K]: ВЫКЛ (%s)" % ("ОБЯЗАТЕЛЬНО НОЧЬЮ!" if GameSettings.is_dark_time() else "п.19.5!")
+		# показываем, только когда фары выключены (нужно включить) или горит дальний
+		lights_label.visible = _help_open or car.high_beam_on or not car.headlights_on
 
 	if telemetry and blinkers_label:
 		if car and car.hazard_lights_on:
@@ -287,15 +358,25 @@ func _process(delta: float) -> void:
 			var right := "[E] ▶" if telemetry.right_blinker else "[E] ▷"
 			var auto_tag := " (Авто)" if GameSettings.auto_cancel_blinkers else " (Ручн.)"
 			blinkers_label.text = "Поворотники%s: %s   %s" % [auto_tag, left, right]
+		blinkers_label.visible = _help_open or telemetry.left_blinker or telemetry.right_blinker or (car != null and car.hazard_lights_on)
 
 	if car and systems_label:
 		var belt := "Ремень[B]: ОК" if car.seatbelt_fastened else "Ремень[B]: НЕТ!"
 		var wip := "Дворн.[X]: " + car.get_wiper_mode_name()
 		var lim := ("Лимит[U]: %d" % car.speed_limiter_kmh) if car.speed_limiter_kmh > 0 else "Лимит[U]: Выкл"
 		var abs_tag := " | ABS!" if car.abs_active else ""
-		systems_label.text = "%s | %s | %s%s" % [belt, wip, lim, abs_tag]
+		if _help_open:
+			systems_label.text = "%s | %s | %s%s" % [belt, wip, lim, abs_tag]
+		else:
+			var parts: PackedStringArray = []
+			if not car.seatbelt_fastened: parts.append("Ремень не пристёгнут — [B]")
+			if car.abs_active: parts.append("ABS")
+			if car.speed_limiter_kmh > 0: parts.append("Лимит %d" % car.speed_limiter_kmh)
+			systems_label.text = "  ".join(parts)
+		systems_label.visible = _help_open or systems_label.text != ""
 
 	_update_diagnostics_overlay()
+	_update_compact_hud(delta)
 
 	_update_slope_and_parking_hint()
 	_update_start_panel(delta)
@@ -488,7 +569,7 @@ func _on_points_updated(total_points: int) -> void:
 
 func _on_violation_recorded(code: String, article: String, description: String, points: int, _total_points: int) -> void:
 	if violation_text and violation_popup:
-		violation_text.text = "НАРУШЕНИЕ ПДД РК (%s)  +%d баллов  [Нажмите V для 3D-повтора]\n%s" % [article, points, description]
+		violation_text.text = "Нарушение: %s\n%s, +%d б.   [V] — повтор" % [description, article, points]
 		violation_popup.visible = true
 		_popup_timer = 5.5
 
@@ -499,7 +580,7 @@ func _on_violation_recorded(code: String, article: String, description: String, 
 		_pending_quiz_code = code
 		_pending_quiz_points = points
 		if violation_text:
-			violation_text.text += "\n(Вопрос по билету откроется, когда вы остановитесь — за верный ответ вернём половину баллов)"
+			violation_text.text += "\nВопрос по билету — после остановки"
 
 func _on_progress_updated(completed: int, required: int, task_label: String) -> void:
 	if maneuvers_label:
@@ -508,9 +589,10 @@ func _on_progress_updated(completed: int, required: int, task_label: String) -> 
 		else:
 			maneuvers_label.text = "%s: %d / %d" % [task_label, completed, required]
 
-func _on_instruction_issued(text_ru: String, text_kk: String, _dir: int) -> void:
+func _on_instruction_issued(text_ru: String, _text_kk: String, _dir: int) -> void:
 	if instructor_label:
-		instructor_label.text = "Инструктор: %s\n(%s)" % [text_ru, text_kk]
+		instructor_label.text = "Инструктор: %s" % text_ru
+		_show_instructor_panel(8.0)
 
 func _on_exam_failed(reason: String) -> void:
 	if result_title and result_panel:
@@ -565,7 +647,7 @@ func _update_diagnostics_overlay() -> void:
 	var rad_txt := ("%.1f м (%.1f с)" % [car.front_obstacle_dist_m, car.front_headway_sec]) if (car and car.front_obstacle_dist_m < 28.0) else "Свободно (>28 м)"
 	var npc_cnt := get_tree().get_nodes_in_group("pedestrians").size()
 	var bot_cnt := get_tree().get_nodes_in_group("traffic").size()
-	diagnostics_label.text = "[F3] ДИАГНОСТИКА v8.3.0\nFPS: %d (%.1f мс) | Сцепление: %.2f | ABS: %s\nКоорд: X=%.1f Y=%.1f Z=%.1f\nРадар дистанции: %s\nНПС: %d | Трафик: %d | Штрафы: %s" % [
+	diagnostics_label.text = "[F3] ДИАГНОСТИКА v8.4.0\nFPS: %d (%.1f мс) | Сцепление: %.2f | ABS: %s\nКоорд: X=%.1f Y=%.1f Z=%.1f\nРадар дистанции: %s\nНПС: %d | Трафик: %d | Штрафы: %s" % [
 		fps, frame_ms, slip, ("ВКЛ" if GameSettings.abs_enabled else "ВЫКЛ"),
 		pos.x, pos.y, pos.z, rad_txt, npc_cnt, bot_cnt,
 		FineCalculatorKZ.format_kzt(PddManager.total_fine_kzt)
