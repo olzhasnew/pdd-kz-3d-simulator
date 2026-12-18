@@ -31,6 +31,14 @@ extends Control
 var _route_ids: Array[String] = []
 
 func _ready() -> void:
+	var credit := Label.new()
+	credit.text = "3D-модель электромобиля: «Car Concept», Eric Chadwick / Darmstadt Graphics Group, Khronos glTF Sample Assets, CC BY 4.0"
+	credit.add_theme_font_size_override("font_size", 11)
+	credit.modulate = Color(1, 1, 1, 0.55)
+	credit.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	credit.position = Vector2(8, -20)
+	credit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(credit)
 	if cadet_input: cadet_input.text = GameSettings.cadet_name
 	if school_input: school_input.text = GameSettings.driving_school_name
 
@@ -64,10 +72,11 @@ func _ready() -> void:
 
 	if car_option:
 		car_option.clear()
+		car_option.add_item("Авто: Современный электромобиль (реалистичная 3D-модель) — новинка", GameSettings.CarModel.MODERN_EV)
 		car_option.add_item("Авто: Chevrolet Cobalt (Учебный СпецЦОН РК)", GameSettings.CarModel.CHEVROLET_COBALT)
 		car_option.add_item("Авто: Hyundai Accent (Седан автошколы)", GameSettings.CarModel.HYUNDAI_ACCENT)
 		car_option.add_item("Авто: Toyota Camry 70 (Городской седан)", GameSettings.CarModel.TOYOTA_CAMRY)
-		car_option.select(int(GameSettings.selected_car_model))
+		car_option.select(car_option.get_item_index(int(GameSettings.selected_car_model)))
 
 	if season_option:
 		season_option.clear()

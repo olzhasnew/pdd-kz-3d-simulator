@@ -41,7 +41,8 @@ enum TimeOfDay {
 enum CarModel {
 	CHEVROLET_COBALT,
 	HYUNDAI_ACCENT,
-	TOYOTA_CAMRY
+	TOYOTA_CAMRY,
+	MODERN_EV
 }
 
 enum MirrorMode {
@@ -63,7 +64,7 @@ var weather_mode: WeatherMode = WeatherMode.CLEAR
 var season_mode: SeasonMode = SeasonMode.SUMMER
 var traffic_density: TrafficDensity = TrafficDensity.NORMAL
 var time_of_day: TimeOfDay = TimeOfDay.DAY
-var selected_car_model: CarModel = CarModel.CHEVROLET_COBALT
+var selected_car_model: CarModel = CarModel.MODERN_EV
 var graphics_quality: GraphicsQuality = GraphicsQuality.MEDIUM
 
 var language: String = "ru"
@@ -105,6 +106,7 @@ func save_settings() -> void:
 	cfg.set_value("profile", "driving_school_name", driving_school_name)
 	cfg.set_value("gameplay", "current_mode", int(current_mode))
 	cfg.set_value("gameplay", "selected_car_model", int(selected_car_model))
+	cfg.set_value("gameplay", "ev_model_migrated", true)
 	cfg.set_value("gameplay", "season_mode", int(season_mode))
 	cfg.set_value("gameplay", "weather_mode", int(weather_mode))
 	cfg.set_value("gameplay", "time_of_day", int(time_of_day))
@@ -133,6 +135,9 @@ func load_settings() -> void:
 	driving_school_name = str(cfg.get_value("profile", "driving_school_name", driving_school_name))
 	current_mode = clampi(int(cfg.get_value("gameplay", "current_mode", int(current_mode))), 0, GameMode.size() - 1) as GameMode
 	selected_car_model = clampi(int(cfg.get_value("gameplay", "selected_car_model", int(selected_car_model))), 0, CarModel.size() - 1) as CarModel
+	# v8.2: один раз переключаем всех на новую реалистичную модель (старые остаются в меню)
+	if not bool(cfg.get_value("gameplay", "ev_model_migrated", false)):
+		selected_car_model = CarModel.MODERN_EV
 	season_mode = clampi(int(cfg.get_value("gameplay", "season_mode", int(season_mode))), 0, SeasonMode.size() - 1) as SeasonMode
 	weather_mode = clampi(int(cfg.get_value("gameplay", "weather_mode", int(weather_mode))), 0, WeatherMode.size() - 1) as WeatherMode
 	time_of_day = clampi(int(cfg.get_value("gameplay", "time_of_day", int(time_of_day))), 0, TimeOfDay.size() - 1) as TimeOfDay
@@ -187,6 +192,8 @@ func get_car_display_name() -> String:
 			return "Hyundai Accent (Автошкола)"
 		CarModel.TOYOTA_CAMRY:
 			return "Toyota Camry 70 (Город)"
+		CarModel.MODERN_EV:
+			return "Электромобиль (реалистичная модель)"
 		_:
 			return "Chevrolet Cobalt (СпецЦОН РК)"
 

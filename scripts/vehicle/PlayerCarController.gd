@@ -456,8 +456,9 @@ func _physics_process(delta: float) -> void:
 
 	# v8.1.4: машина на тормозе/ручнике стоит намертво, без «ползания» и дрожания
 	if (handbrake_engaged or brake_input > 0.3) and eff_throttle < 0.05 and spd < 1.5:
-		linear_velocity = Vector3(0.0, minf(linear_velocity.y, 0.0), 0.0)
-		angular_velocity = Vector3(angular_velocity.x * 0.5, 0.0, angular_velocity.z * 0.5)
+		# держим машину тормозами (без вмешательства в скорость — иначе подвеска раскачивается)
+		engine_force = 0.0
+		brake = maxf(brake, 40.0)
 
 	_update_engine_rpm(delta, eff_throttle)
 	_check_hill_rollback()

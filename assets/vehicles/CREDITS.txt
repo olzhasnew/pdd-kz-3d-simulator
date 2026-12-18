@@ -1,0 +1,8 @@
+concept_car.glb — "Car Concept" from Khronos glTF Sample Assets
+https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+Model and textures: Eric Chadwick / Darmstadt Graphics Group GmbH, 2024
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Based on a public-domain (CC0) model by Unity Fan.
+Changes for PDD KZ: recolored paint and interior, Khronos logos hidden,
+Kazakhstan licence plates and "У" learner sign added, wheels re-rigged.

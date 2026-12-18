@@ -7,11 +7,14 @@ var shots := [
 	{"name": "car_front", "pos": Vector3(3.6, 1.4, 4.8), "look": Vector3(0, 0.7, 0)},
 	{"name": "car_side", "pos": Vector3(-5.5, 1.2, -1.2), "look": Vector3(0, 0.7, 0)},
 	{"name": "car_top", "pos": Vector3(3.5, 3.4, -4.0), "look": Vector3(0, 0.8, 0)},
+	{"name": "car_rear", "pos": Vector3(-1.2, 1.0, -5.0), "look": Vector3(0, 0.7, 0)},
+	{"name": "car_close", "pos": Vector3(1.0, 0.8, 4.8), "look": Vector3(0, 0.4, 1.5)},
 	{"name": "street", "pos": Vector3(4.0, 3.5, -14.0), "look": Vector3(0, 1.0, 30.0)},
 ]
 var idx := 0
 var cam: Camera3D
 func _initialize() -> void:
+	root.get_node("GameSettings").selected_car_model = 3
 	scn = load("res://scenes/MainCity.tscn").instantiate()
 	root.add_child(scn)
 func _process(_d: float) -> bool:

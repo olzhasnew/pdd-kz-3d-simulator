@@ -11,6 +11,10 @@ static func apply_car_model(car: PlayerCarController, model: GameSettings.CarMod
 	visual_root.name = "CarVisualModel"
 	car.add_child(visual_root)
 
+	if model == GameSettings.CarModel.MODERN_EV and EvCarModel.apply(car, visual_root):
+		car.mass = 1350.0
+		return
+
 	var glb_name := "cobalt.glb"
 	if model == GameSettings.CarModel.HYUNDAI_ACCENT:
 		glb_name = "accent.glb"
