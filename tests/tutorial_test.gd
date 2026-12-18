@@ -7,10 +7,25 @@ var t := 0.0
 var step_t := 0.0
 var last_step := -1
 var phase := 0
+var city_phase := 0
+var city_t := 0.0
+func _city(d: float) -> bool:
+	city_t += d
+	if city_t < 1.0: return false
+	var c = current_scene.get_node("PlayerCar")
+	if city_phase == 1:
+		print("city: mode=", root.get_node("GameSettings").current_mode, " pos=", c.global_position, " exam_active=", root.get_node("PddManager").is_exam_active)
+		Input.action_press("throttle")
+		city_phase = 2
+	elif city_t > 5.0:
+		print("city after 4s: speed=%.1f pos=%s" % [c.telemetry.speed_kmh, c.global_position])
+		return true
+	return false
 func _initialize() -> void:
 	root.get_node("GameSettings").current_mode = 0
 	scn = load("res://scenes/MainCity.tscn").instantiate()
 	root.add_child(scn)
+	current_scene = scn
 	car = scn.get_node("PlayerCar")
 	tut = scn.get_node("TutorialDirector")
 	tut.tip_message.connect(func(s): print("   TIP: ", s))
@@ -21,9 +36,16 @@ func _rel_all() -> void:
 func _physics_process(d: float) -> bool:
 	t += d
 	if t < 1.0: return false
+	if city_phase > 0:
+		return _city(d)
 	if not tut.is_active and t > 2.0:
 		print("done active=false step=", tut.current_step)
-		return true
+		var hud = scn.get_node("CanvasLayer/ExamHUD")
+		print("result panel visible=", hud.result_panel.visible, " city btn=", hud._city_drive_btn != null)
+		_rel_all()
+		hud._city_drive_btn.emit_signal("pressed")
+		city_phase = 1
+		return false
 	if tut.current_step != last_step:
 		_rel_all()
 		print("[t=%.1f] -> step %d  speed=%.1f gear=%d hb=%s" % [t, tut.current_step + 1, car.telemetry.speed_kmh, car.current_gear, car.handbrake_engaged])

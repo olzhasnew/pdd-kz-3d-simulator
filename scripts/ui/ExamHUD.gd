@@ -146,6 +146,7 @@ func _ready() -> void:
 	if replay_result_button: replay_result_button.pressed.connect(_on_open_replay_pressed)
 	if dashboard_button: dashboard_button.pressed.connect(_on_dashboard_pressed)
 	if menu_button: menu_button.pressed.connect(_on_menu_pressed)
+	_build_city_drive_button()
 
 # Кнопки на экране не должны «перехватывать» клавиатуру: иначе после клика мышью
 # пробел/Enter нажимали кнопку вместо ручника, и казалось, что управление не работает.
@@ -561,7 +562,7 @@ func _update_diagnostics_overlay() -> void:
 	var rad_txt := ("%.1f м (%.1f с)" % [car.front_obstacle_dist_m, car.front_headway_sec]) if (car and car.front_obstacle_dist_m < 28.0) else "Свободно (>28 м)"
 	var npc_cnt := get_tree().get_nodes_in_group("pedestrians").size()
 	var bot_cnt := get_tree().get_nodes_in_group("traffic").size()
-	diagnostics_label.text = "[F3] ДИАГНОСТИКА v8.1.4\nFPS: %d (%.1f мс) | Сцепление: %.2f | ABS: %s\nКоорд: X=%.1f Y=%.1f Z=%.1f\nРадар дистанции: %s\nНПС: %d | Трафик: %d | Штрафы: %s" % [
+	diagnostics_label.text = "[F3] ДИАГНОСТИКА v8.1.5\nFPS: %d (%.1f мс) | Сцепление: %.2f | ABS: %s\nКоорд: X=%.1f Y=%.1f Z=%.1f\nРадар дистанции: %s\nНПС: %d | Трафик: %d | Штрафы: %s" % [
 		fps, frame_ms, slip, ("ВКЛ" if GameSettings.abs_enabled else "ВЫКЛ"),
 		pos.x, pos.y, pos.z, rad_txt, npc_cnt, bot_cnt,
 		FineCalculatorKZ.format_kzt(PddManager.total_fine_kzt)
@@ -570,6 +571,33 @@ func _update_diagnostics_overlay() -> void:
 func _on_restart_pressed() -> void:
 	DisplayServer.tts_stop()
 	get_tree().reload_current_scene()
+
+# v8.1.4: после обучения/экзамена машина раньше просто замирала. Теперь можно сразу поехать по городу.
+var _city_drive_btn: Button = null
+
+func _build_city_drive_button() -> void:
+	if not result_panel or not restart_button:
+		return
+	_city_drive_btn = Button.new()
+	_city_drive_btn.text = "🚗 Поехать по городу Алматы (свободная езда) [Enter]"
+	_city_drive_btn.focus_mode = Control.FOCUS_NONE
+	_city_drive_btn.add_theme_color_override("font_color", Color(0.75, 1.0, 0.75))
+	_city_drive_btn.add_theme_font_size_override("font_size", 18)
+	_city_drive_btn.pressed.connect(_on_city_drive_pressed)
+	var box := restart_button.get_parent()
+	box.add_child(_city_drive_btn)
+	box.move_child(_city_drive_btn, restart_button.get_index())
+
+func _on_city_drive_pressed() -> void:
+	DisplayServer.tts_stop()
+	GameSettings.current_mode = GameSettings.GameMode.FREE_DRIVE
+	get_tree().reload_current_scene()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if result_panel and result_panel.visible and event is InputEventKey and event.pressed and not event.echo \
+			and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
+		get_viewport().set_input_as_handled()
+		_on_city_drive_pressed()
 
 func _on_dashboard_pressed() -> void:
 	DisplayServer.tts_stop()
