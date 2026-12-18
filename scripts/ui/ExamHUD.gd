@@ -70,6 +70,9 @@ func _ready() -> void:
 	if tutorial_panel: tutorial_panel.visible = (GameSettings.current_mode == GameSettings.GameMode.BEGINNER_TUTORIAL)
 	if replay_panel: replay_panel.visible = false
 	if diagnostics_panel: diagnostics_panel.visible = GameSettings.show_diagnostics
+	# Keyboard hints make no sense on a phone: hide them when the touch UI is on
+	var kb_help := get_node_or_null("BottomRightHelp") as Control
+	if kb_help: kb_help.visible = not GameSettings.show_touch_controls
 
 	if instructor_label:
 		match GameSettings.current_mode:

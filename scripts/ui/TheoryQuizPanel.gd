@@ -17,6 +17,13 @@ var _drill_score: int = 0
 
 func _ready() -> void:
 	visible = false
+	# Opaque card so the question stays readable over the menu or the 3D scene
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.07, 0.10, 0.16, 0.97)
+	bg.border_color = Color(0.20, 0.55, 0.35)
+	bg.set_border_width_all(2)
+	bg.set_corner_radius_all(10)
+	add_theme_stylebox_override("panel", bg)
 	if continue_button:
 		continue_button.pressed.connect(_on_continue_pressed)
 
@@ -64,6 +71,9 @@ func _display_question(q: Dictionary) -> void:
 			btn.text = "%d. %s" % [i + 1, options[i]]
 			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			# Godot 4.3 sizes a wrapped Button for zero width (one word per line, thousands of px tall)
+			# unless it is given a width up front, which pushed the whole quiz off screen.
+			btn.custom_minimum_size.x = maxf(answers_box.size.x, 640.0)
 			btn.pressed.connect(_on_answer_selected.bind(i))
 			answers_box.add_child(btn)
 

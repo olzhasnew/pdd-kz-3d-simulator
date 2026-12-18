@@ -30,8 +30,8 @@ env:
   ANDROID_APK_PRESET: "Android APK (Тестирование на смартфоне • API 36)"
   ANDROID_AAB_PRESET: "Android AAB (Google Play Release • API 36)"
   WINDOWS_OUT: builds/windows/PDD_KZ_Almaty_Simulator.exe
-  ANDROID_OUT: builds/android/PDD_KZ_Almaty_Simulator_v8_0_1.apk
-  AAB_OUT: builds/android/PDD_KZ_Almaty_Simulator_v8_0_1.aab
+  ANDROID_OUT: builds/android/PDD_KZ_Almaty_Simulator_v8_3_0.apk
+  AAB_OUT: builds/android/PDD_KZ_Almaty_Simulator_v8_3_0.aab
 
 jobs:
   build-windows:
