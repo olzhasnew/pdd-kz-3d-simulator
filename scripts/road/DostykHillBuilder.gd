@@ -141,7 +141,7 @@ static func _build_sloped_road_segment(
 	var curb_mat := VisualMaterials.concrete(Color(0.58, 0.60, 0.61))
 	for side in [-1.0, 1.0]:
 		var curb := StaticBody3D.new()
-		curb.add_to_group("obstacles")
+		curb.add_to_group("curbs")
 		ramp.add_child(curb)
 		var c_col := CollisionShape3D.new()
 		var c_box := BoxShape3D.new()
