@@ -80,6 +80,7 @@ func show_hint(text: String, seconds: float = 3.5) -> void:
 func _ready() -> void:
 	_ensure_input_actions()
 	PddManager.player_node = self
+	add_to_group("player_car")
 	VehicleModelFactory.apply_car_model(self, GameSettings.selected_car_model)
 
 	var cockpit := CockpitInteriorBuilder.new()
@@ -803,6 +804,19 @@ func _check_hill_rollback() -> void:
 		live_rollback_cm = 0
 
 func _on_body_entered(body: Node) -> void:
+	# v8.5: касание бордюра — не ДТП. Раньше любое касание = «Столкновение» (100 баллов),
+	# экзамен заканчивался и машина замирала, будто застряла.
+	if body.is_in_group("curbs"):
+		if telemetry and telemetry.speed_kmh > 5.0:
+			PddManager.register_violation(
+				"CURB_HIT",
+				"п. 10.1 ПДД РК",
+				"Наезд на бордюр — держите безопасный боковой интервал",
+				TrafficViolation.Severity.MINOR,
+				6.0
+			)
+			show_hint("Бордюр! Сдайте назад [F] или выверните руль от бордюра", 3.0)
+		return
 	if body.is_in_group("traffic") or body.is_in_group("obstacles"):
 		PddManager.register_violation(
 			"COLLISION",

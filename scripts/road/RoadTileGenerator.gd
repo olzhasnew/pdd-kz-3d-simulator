@@ -149,7 +149,7 @@ static func _build_recessed_parallel_parking(parent: Node3D, road_half_w: float,
 
 	# Внешний бордюр кармана (x = road_half_w + pocket_w)
 	var outer_curb := StaticBody3D.new()
-	outer_curb.add_to_group("obstacles")
+	outer_curb.add_to_group("curbs")
 	parent.add_child(outer_curb)
 	var oc_col := CollisionShape3D.new()
 	var oc_box := BoxShape3D.new()
@@ -259,7 +259,7 @@ static func build_intersection(
 
 	if priority == IntersectionController.PriorityMode.ROUNDABOUT_ENTRY:
 		var island := StaticBody3D.new()
-		island.add_to_group("obstacles")
+		island.add_to_group("curbs")
 		root.add_child(island)
 
 		var col := CollisionShape3D.new()
@@ -355,7 +355,7 @@ static func _create_roadside_trees(parent: Node3D, road_width: float, length: fl
 
 static func _add_curb_segment(parent: Node3D, pos: Vector3, seg_len: float, mat: Material) -> void:
 	var curb_body := StaticBody3D.new()
-	curb_body.add_to_group("obstacles")
+	curb_body.add_to_group("curbs")
 	parent.add_child(curb_body)
 
 	var col := CollisionShape3D.new()

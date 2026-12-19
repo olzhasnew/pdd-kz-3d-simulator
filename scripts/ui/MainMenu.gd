@@ -31,33 +31,25 @@ extends Control
 var _route_ids: Array[String] = []
 
 func _ready() -> void:
-	var credit := Label.new()
-	credit.text = "3D-модель электромобиля: «Car Concept», Eric Chadwick / Darmstadt Graphics Group, Khronos glTF Sample Assets, CC BY 4.0"
-	credit.add_theme_font_size_override("font_size", 11)
-	credit.modulate = Color(1, 1, 1, 0.55)
-	credit.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	credit.position = Vector2(8, -20)
-	credit.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(credit)
 	if cadet_input: cadet_input.text = GameSettings.cadet_name
 	if school_input: school_input.text = GameSettings.driving_school_name
 
 	if mode_option:
 		mode_option.clear()
-		mode_option.add_item("Обучение с нуля: Интерактивная автошкола (10 шагов с подсказками)", GameSettings.GameMode.BEGINNER_TUTORIAL)
-		mode_option.add_item("Экзамен СпецЦОН: Город Алматы (Маршрут + ПДД РК)", GameSettings.GameMode.CITY_EXAM)
-		mode_option.add_item("Экзамен СпецЦОН: Автодром (4 упражнения + Парковка)", GameSettings.GameMode.AUTODROME_EXAM)
-		mode_option.add_item("Тренировка: Подъем вверх по пр. Достык (Медеу 7.5°)", GameSettings.GameMode.DOSTYK_HILL_DRILL)
-		mode_option.add_item("Тренировка: Параллельная парковка вдоль обочины (Сатпаева)", GameSettings.GameMode.PARALLEL_PARKING_DRILL)
-		mode_option.add_item("Тренировка: Регулировщик на перекрестке (Раздел 5, п. 10 ПДД РК)", GameSettings.GameMode.REGULATOR_DRILL)
-		mode_option.add_item("Тренировка: Ж/Д переезд со шлагбаумом и бело-лунным сигналом (Раздел 15)", GameSettings.GameMode.RAILWAY_DRILL)
-		mode_option.add_item("Свободная практика (Весь Алматы + Достык + Автодром)", GameSettings.GameMode.FREE_DRIVE)
+		mode_option.add_item("Обучение с нуля", GameSettings.GameMode.BEGINNER_TUTORIAL)
+		mode_option.add_item("Экзамен в городе", GameSettings.GameMode.CITY_EXAM)
+		mode_option.add_item("Экзамен на автодроме", GameSettings.GameMode.AUTODROME_EXAM)
+		mode_option.add_item("Подъём в гору (Достык)", GameSettings.GameMode.DOSTYK_HILL_DRILL)
+		mode_option.add_item("Параллельная парковка", GameSettings.GameMode.PARALLEL_PARKING_DRILL)
+		mode_option.add_item("Регулировщик", GameSettings.GameMode.REGULATOR_DRILL)
+		mode_option.add_item("Ж/Д переезд", GameSettings.GameMode.RAILWAY_DRILL)
+		mode_option.add_item("Свободная езда по Алматы", GameSettings.GameMode.FREE_DRIVE)
 		mode_option.select(int(GameSettings.current_mode))
 
 	if route_option:
 		route_option.clear()
 		_route_ids.clear()
-		route_option.add_item("Маршрут: Динамический (Случайные команды инструктора)", 0)
+		route_option.add_item("Маршрут: случайный", 0)
 		_route_ids.append("")
 		var sel_idx := 0
 		for i in range(CustomRouteManager.routes.size()):
@@ -72,10 +64,10 @@ func _ready() -> void:
 
 	if car_option:
 		car_option.clear()
-		car_option.add_item("Авто: Современный электромобиль (реалистичная 3D-модель) — новинка", GameSettings.CarModel.MODERN_EV)
-		car_option.add_item("Авто: Chevrolet Cobalt (Учебный СпецЦОН РК)", GameSettings.CarModel.CHEVROLET_COBALT)
-		car_option.add_item("Авто: Hyundai Accent (Седан автошколы)", GameSettings.CarModel.HYUNDAI_ACCENT)
-		car_option.add_item("Авто: Toyota Camry 70 (Городской седан)", GameSettings.CarModel.TOYOTA_CAMRY)
+		car_option.add_item("Электромобиль", GameSettings.CarModel.MODERN_EV)
+		car_option.add_item("Chevrolet Cobalt", GameSettings.CarModel.CHEVROLET_COBALT)
+		car_option.add_item("Hyundai Accent", GameSettings.CarModel.HYUNDAI_ACCENT)
+		car_option.add_item("Toyota Camry", GameSettings.CarModel.TOYOTA_CAMRY)
 		car_option.select(car_option.get_item_index(int(GameSettings.selected_car_model)))
 
 	if season_option:
@@ -103,17 +95,17 @@ func _ready() -> void:
 
 	if traffic_option:
 		traffic_option.clear()
-		traffic_option.add_item("Трафик: Обычный (9 видов ТС)", GameSettings.TrafficDensity.NORMAL)
-		traffic_option.add_item("Трафик: Час пик / Пробки", GameSettings.TrafficDensity.RUSH_HOUR)
+		traffic_option.add_item("Трафик: обычный", GameSettings.TrafficDensity.NORMAL)
+		traffic_option.add_item("Трафик: час пик", GameSettings.TrafficDensity.RUSH_HOUR)
 		traffic_option.select(int(GameSettings.traffic_density))
 
 	if mirror_option:
 		mirror_option.clear()
-		mirror_option.add_item("Зеркало [M]: АВТО (Наклон на R + Слепые зоны)", GameSettings.MirrorMode.AUTO_SMART)
-		mirror_option.add_item("Зеркало [M]: Салонное заднего вида", GameSettings.MirrorMode.REAR_CENTER)
-		mirror_option.add_item("Зеркало [M]: Правый бордюр (Парковка)", GameSettings.MirrorMode.RIGHT_CURB)
-		mirror_option.add_item("Зеркало [M]: Левое боковое", GameSettings.MirrorMode.LEFT_SIDE)
-		mirror_option.add_item("Зеркало [M]: Выкл", GameSettings.MirrorMode.OFF)
+		mirror_option.add_item("Зеркало: авто", GameSettings.MirrorMode.AUTO_SMART)
+		mirror_option.add_item("Зеркало: салонное", GameSettings.MirrorMode.REAR_CENTER)
+		mirror_option.add_item("Зеркало: правое", GameSettings.MirrorMode.RIGHT_CURB)
+		mirror_option.add_item("Зеркало: левое", GameSettings.MirrorMode.LEFT_SIDE)
+		mirror_option.add_item("Зеркало: выкл", GameSettings.MirrorMode.OFF)
 		mirror_option.select(int(GameSettings.mirror_mode))
 
 	if quality_option:
@@ -148,8 +140,8 @@ func _ready() -> void:
 	if abs_check: abs_check.button_pressed = GameSettings.abs_enabled
 
 	if start_button: start_button.pressed.connect(_on_start_pressed)
-	_add_quick_start_button()
 	_add_voice_row()
+	_build_minimal_menu()
 	if route_editor_button:
 		route_editor_button.pressed.connect(func():
 			_save_profile_inputs()
@@ -163,35 +155,124 @@ func _ready() -> void:
 			get_tree().change_scene_to_file("res://scenes/InstructorDashboard.tscn")
 		)
 
-# v8.1: большая понятная кнопка для новичков — не нужно разбираться в 15 настройках
-func _add_quick_start_button() -> void:
-	if not start_button or not start_button.get_parent():
+# v8.5: минималистичное меню — только главные кнопки; всё остальное спрятано в «Настройки»
+var _settings_box: Control = null
+
+func _build_minimal_menu() -> void:
+	var vbox := get_node_or_null("CenterPanel/Margin/VBox") as VBoxContainer
+	if vbox == null:
 		return
-	var quick := Button.new()
-	quick.name = "QuickTutorialButton"
-	quick.text = "Первый раз? Начать «Обучение с нуля» — пошагово, без штрафов"
-	quick.custom_minimum_size = Vector2(0, 52)
-	quick.add_theme_font_size_override("font_size", 20)
+	var title := vbox.get_node_or_null("TitleLabel") as Label
+	if title:
+		title.text = "ПДД РК 3D"
+		title.add_theme_font_size_override("font_size", 34)
+	var sub := Label.new()
+	sub.text = "Тренажёр вождения • Алматы"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.modulate = Color(1, 1, 1, 0.6)
+	vbox.add_child(sub)
+	vbox.move_child(sub, 1)
+
+	# Все прежние поля и кнопки уходят в скрытый блок настроек с прокруткой
+	var scroll := ScrollContainer.new()
+	scroll.name = "SettingsScroll"
+	scroll.custom_minimum_size = Vector2(0, 380)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var inner := VBoxContainer.new()
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.add_theme_constant_override("separation", 8)
+	scroll.add_child(inner)
+	for c in vbox.get_children():
+		if c == title or c == sub:
+			continue
+		vbox.remove_child(c)
+		inner.add_child(c)
+	if start_button:
+		start_button.text = "▶ Начать выбранный режим"
+	var credit := Label.new()
+	credit.text = "3D-модель электромобиля: «Car Concept», Eric Chadwick / Darmstadt Graphics Group, Khronos glTF Sample Assets, CC BY 4.0"
+	credit.add_theme_font_size_override("font_size", 11)
+	credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	credit.modulate = Color(1, 1, 1, 0.5)
+	inner.add_child(credit)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 10)
+	vbox.add_child(spacer)
+	var big: Array[Control] = [spacer,
+		_big_button("Поездить по Алматы", Color(0.10, 0.52, 0.30), GameSettings.GameMode.FREE_DRIVE),
+		_big_button("Автодром", Color(0.16, 0.36, 0.62), GameSettings.GameMode.AUTODROME_EXAM),
+		_big_button("Обучение с нуля", Color(0.20, 0.27, 0.36), GameSettings.GameMode.BEGINNER_TUTORIAL),
+		_big_button("Экзамен в городе", Color(0.20, 0.27, 0.36), GameSettings.GameMode.CITY_EXAM)]
+	for b in big.slice(1):
+		vbox.add_child(b)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	if theory_button:
+		theory_button.get_parent().remove_child(theory_button)
+		theory_button.text = "Билеты ПДД"
+		theory_button.custom_minimum_size = Vector2(200, 40)
+		row.add_child(theory_button)
+	var settings_btn := Button.new()
+	settings_btn.text = "Настройки и другие режимы"
+	settings_btn.custom_minimum_size = Vector2(260, 40)
+	settings_btn.toggle_mode = true
+	row.add_child(settings_btn)
+	vbox.add_child(row)
+	vbox.add_child(scroll)
+	scroll.visible = false
+	_settings_box = scroll
+	settings_btn.toggled.connect(func(on: bool):
+		scroll.visible = on
+		for b in big:
+			b.visible = not on
+		settings_btn.text = "← Главное меню" if on else "Настройки и другие режимы"
+		_fit_panel()
+	)
+	_fit_panel()
+
+func _big_button(text: String, col: Color, mode: int) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(420, 64)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.add_theme_font_size_override("font_size", 24)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.10, 0.52, 0.30)
-	sb.set_corner_radius_all(8)
+	sb.bg_color = col
+	sb.set_corner_radius_all(10)
 	sb.set_content_margin_all(10)
-	quick.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("normal", sb)
 	var sb_h := sb.duplicate() as StyleBoxFlat
-	sb_h.bg_color = Color(0.13, 0.62, 0.36)
-	quick.add_theme_stylebox_override("hover", sb_h)
-	quick.add_theme_stylebox_override("pressed", sb_h)
-	quick.pressed.connect(func():
+	sb_h.bg_color = col.lightened(0.15)
+	b.add_theme_stylebox_override("hover", sb_h)
+	b.add_theme_stylebox_override("pressed", sb_h)
+	b.add_theme_stylebox_override("focus", sb_h)
+	b.pressed.connect(func():
 		if mode_option:
-			var idx := mode_option.get_item_index(GameSettings.GameMode.BEGINNER_TUTORIAL)
+			var idx := mode_option.get_item_index(mode)
 			if idx >= 0:
 				mode_option.select(idx)
 		_on_start_pressed()
 	)
-	var parent := start_button.get_parent()
-	parent.add_child(quick)
-	parent.move_child(quick, start_button.get_index())
-	start_button.text = "▶ Начать выбранный режим (настройки выше)"
+	return b
+
+# Панель по размеру содержимого, по центру экрана
+func _fit_panel() -> void:
+	var panel := get_node_or_null("CenterPanel") as Control
+	if panel == null:
+		return
+	var w := 870.0 if (_settings_box and _settings_box.visible) else 560.0
+	panel.offset_left = -w * 0.5
+	panel.offset_right = w * 0.5
+	panel.offset_top = 0.0
+	panel.offset_bottom = 0.0
+	panel.reset_size()
+	await get_tree().process_frame
+	var h := panel.get_combined_minimum_size().y
+	panel.offset_top = -h * 0.5
+	panel.offset_bottom = h * 0.5
 
 var _voice_option: OptionButton = null
 var _voice_ids: Array[String] = []
@@ -208,10 +289,10 @@ func _add_voice_row() -> void:
 	row.add_theme_constant_override("separation", 10)
 	_voice_option = OptionButton.new()
 	_voice_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_voice_option.add_item("Голос инструктора: Выкл (только текст на экране)")
+	_voice_option.add_item("Голос: выкл")
 	_voice_ids = [""]
 	for v in AudioVoiceManager.get_voice_list():
-		_voice_option.add_item("Голос инструктора: " + str(v.get("name", "?")))
+		_voice_option.add_item("Голос: " + str(v.get("name", "?")))
 		_voice_ids.append(str(v.get("id", "")))
 	var sel := 0
 	if GameSettings.tts_enabled:

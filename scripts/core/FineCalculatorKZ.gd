@@ -53,6 +53,7 @@ static func get_fine_info(code: String) -> Dictionary:
 		"RAILWAY_RED_OR_BARRIER":     {"koap": "ст. 607 ч.1 КоАП РК", "mrp": 10},
 		"RAILWAY_STOP_ON_TRACKS":     {"koap": "ст. 607 ч.1 КоАП РК", "mrp": 10},
 		"RAILWAY_ONCOMING_BYPASS":    {"koap": "ст. 607 ч.1 / 596 ч.3 КоАП РК", "mrp": 15},
+		"CURB_HIT":                   {"koap": "Регламент СпецЦОН (без штрафа КоАП)", "mrp": 0},
 		"COLLISION":                  {"koap": "ст. 610 ч.1 КоАП РК (ДТП)", "mrp": 20}
 	}
 
