@@ -9,11 +9,15 @@ func _ready() -> void:
 	var env_node := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	var sun_node := get_node_or_null("DirectionalLight3D") as DirectionalLight3D
 	TimeOfDayManager.apply_environment(env_node, sun_node)
+	AtmosphereFactory.add_clouds(self)
 	_spawn_weather_particles()
 
 	_build_almaty_city_network()
 	AlmatyArchitectureFactory.build_alatau_mountains_backdrop(self)
 	AutodromeBuilder.build_autodrome(self, Vector3(210.0, 0.0, 0.0))
+	# v8.7: тысячи мелких деталей → несколько сеток на квартал (быстро на телефонах)
+	var merged := StaticMeshMerger.merge_city(self)
+	print_verbose("StaticMeshMerger: ", merged)
 
 	_position_player_for_mode()
 	ProgressManager.begin_session(instructor)

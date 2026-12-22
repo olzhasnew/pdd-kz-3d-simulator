@@ -97,10 +97,11 @@ static func grass(base: Color) -> StandardMaterial3D:
 
 # Лёгкая «фактура» для стен зданий: тот же цвет, но с шумом, чтобы не выглядело как пластик
 static func wall(base: Color, rough: float = 0.85, metal: float = 0.0) -> StandardMaterial3D:
-	# Материал не кэшируем (его могут менять — например, включать свечение вывески), кэшируется только текстура
+	# v8.7: одна серая шумовая текстура на все стены, цвет — через albedo_color.
+	# Так стены разных цветов сливаются в одну поверхность (StaticMeshMerger красит вершины).
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color.WHITE
-	m.albedo_texture = _noise_tex(41, 0.05, base.darkened(0.12), base.lightened(0.05), false, 4)
+	m.albedo_color = Color(minf(base.r * 1.06, 1.0), minf(base.g * 1.06, 1.0), minf(base.b * 1.06, 1.0), base.a)
+	m.albedo_texture = _noise_tex(41, 0.05, Color(0.83, 0.83, 0.83), Color(1, 1, 1), false, 4)
 	m.roughness = rough
 	m.metallic = metal
 	m.uv1_triplanar = true

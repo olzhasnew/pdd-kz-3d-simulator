@@ -6,8 +6,6 @@ static func apply_environment(world_env: WorldEnvironment, sun: DirectionalLight
 	var tod := GameSettings.time_of_day
 	var weather := GameSettings.weather_mode
 
-	if sun:
-		sun.shadow_enabled = (quality != GameSettings.GraphicsQuality.LOW)
 
 	if not world_env or not world_env.environment:
 		return
@@ -96,8 +94,8 @@ static func _apply_visual_quality(env: Environment, sun: DirectionalLight3D, qua
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.12
-	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.16
+	env.adjustment_contrast = 1.08
 
 	if env.sky and env.sky.sky_material is ProceduralSkyMaterial:
 		var sm := env.sky.sky_material as ProceduralSkyMaterial
@@ -125,8 +123,14 @@ static func _apply_visual_quality(env: Environment, sun: DirectionalLight3D, qua
 		env.fog_sky_affect = 0.15
 
 	if sun:
-		sun.shadow_enabled = mq
-		sun.shadow_blur = 1.5
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if hq else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.directional_shadow_max_distance = 140.0 if hq else 80.0
+		# v8.7: тени есть и на «Низкой» (телефоны): одна карта теней на 45 м вокруг машины — дёшево, но картинка объёмная
+		sun.shadow_enabled = true
+		sun.shadow_blur = 1.5 if mq else 1.0
+		if hq:
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		elif mq:
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		else:
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_max_distance = 140.0 if hq else (80.0 if mq else 45.0)
 		sun.light_angular_distance = 0.6

@@ -31,6 +31,7 @@ static func spawn_by_id(
 
 	if ped.is_quadruped:
 		_build_dog_figure(ped, ped, Vector3.ZERO, cfg["coat"], float(cfg["h"]), true)
+		StaticMeshMerger.merge_levels(ped, 90.0)
 		return ped
 
 	var is_winter := GameSettings.is_winter_season()
@@ -51,6 +52,7 @@ static func spawn_by_id(
 
 	if acc == "wheelchair":
 		_build_wheelchair_rider(body_root, coat_mat, pants_mat, skin_mat, hair_mat)
+		StaticMeshMerger.merge_levels(ped, 90.0)
 		return ped
 
 	# Торс: сужающийся к талии корпус + таз (зимой объемнее — пуховик)
@@ -217,6 +219,7 @@ static func spawn_by_id(
 		_box(body_root, Vector3(0.12, 1.55, -0.10), Vector3(0.03, 0.95, 0.03), _mat(Color(0.2, 0.2, 0.2)))
 		_box(body_root, Vector3(0.12, 2.02, -0.10), Vector3(0.95, 0.12, 0.95), _mat(umb_col))
 
+	StaticMeshMerger.merge_levels(ped, 90.0)
 	return ped
 
 static func _build_dog_figure(ped: PedestrianWalker, parent: Node3D, offset: Vector3, dog_col: Color, dog_scale: float, is_main: bool) -> void:

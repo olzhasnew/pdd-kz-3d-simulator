@@ -149,6 +149,7 @@ static func parking_row(parent: Node3D, center: Vector3, count: int, along_x: bo
 	var pitch := 2.8
 	var length := pitch * float(count)
 	var pad := Vector3(length, 0.05, 5.6) if along_x else Vector3(5.6, 0.05, length)
+	_no_grass(parent, Rect2(center.x - pad.x * 0.5 - 0.3, center.z - pad.z * 0.5 - 0.3, pad.x + 0.6, pad.z + 0.6))
 	_thin(parent, center + Vector3(0, 0.1, 0), pad, VisualMaterials.asphalt())
 	var paint := AlmatyArchitectureFactory._mat(Color(0.95, 0.95, 0.95), 0.6)
 	for i in range(count + 1):
@@ -169,7 +170,13 @@ static func hedge(parent: Node3D, pos: Vector3, length: float, along_x: bool) ->
 	var sz := Vector3(length, 0.9, 0.9) if along_x else Vector3(0.9, 0.9, length)
 	_thin(parent, pos + Vector3(0, 0.55, 0), sz, leaf)
 
+static func _no_grass(root: Node3D, r: Rect2) -> void:
+	var arr: Array = root.get_meta("no_grass", [])
+	arr.append(r)
+	root.set_meta("no_grass", arr)
+
 static func flower_bed(parent: Node3D, pos: Vector3, radius: float, rng: RandomNumberGenerator) -> void:
+	_no_grass(parent, Rect2(pos.x - radius - 0.2, pos.z - radius - 0.2, radius * 2.0 + 0.4, radius * 2.0 + 0.4))
 	AlmatyArchitectureFactory._cyl(parent, pos + Vector3(0, 0.2, 0), radius, radius, 0.3, AlmatyArchitectureFactory._mat(Color(0.62, 0.62, 0.6), 0.9))
 	AlmatyArchitectureFactory._cyl(parent, pos + Vector3(0, 0.36, 0), radius - 0.15, radius - 0.15, 0.04, AlmatyArchitectureFactory._mat(Color(0.30, 0.22, 0.14), 0.95))
 	if GameSettings.is_winter_season() or not hq():
@@ -254,6 +261,7 @@ static func build_street_row(parent: Node3D, center: Vector3, length: float, dep
 		for i in range(3):
 			AlmatyArchitectureFactory._spawn_tree(root, Vector3(length * (0.1 + 0.12 * i), 0.1, yard_z + rng.randf_range(-2.0, 2.0)), (i + seed_v) % 3)
 	AlmatyArchitectureFactory._spawn_street_furniture(root, Vector3(0.0, 0.12, depth * 0.5 - 1.2), 180.0)
+	AtmosphereFactory.scatter_grass(root, length * 0.5 - 1.0, -depth * 0.5 + 1.0, depth * 0.5 - 4.6, int(length * depth * 0.12))
 
 # --- Ограждение по периметру карты: бетонный цоколь, решётка, столбы ---
 static func perimeter_fence(parent: Node3D, min_xz: Vector2, max_xz: Vector2) -> void:
