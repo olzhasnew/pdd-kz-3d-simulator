@@ -64,6 +64,8 @@ static func build_almaty_block(parent: Node3D, center: Vector3, size_x: float, s
 		_spawn_tree(root, Vector3(offset, 0.1, -size_z * 0.44), idx % 3)
 		_spawn_tree(root, Vector3(offset, 0.1, size_z * 0.44), (idx + 1) % 3)
 
+	CityDetailFactory.block_courtyard(root, size_x, size_z, district != BlockDistrict.HOTEL_KAZAKHSTAN_DOSTYK)
+
 	_spawn_street_furniture(root, Vector3(0.0, 0.12, -size_z * 0.45), 0.0)
 	_spawn_street_furniture(root, Vector3(0.0, 0.12, size_z * 0.45), 180.0)
 	_spawn_street_furniture(root, Vector3(-size_x * 0.45, 0.12, 0.0), 90.0)
@@ -97,6 +99,12 @@ static func _build_stalinka(parent: Node3D, pos: Vector3, w: float, d: float, h:
 			_box(b, Vector3(wx, wy, -d * 0.5 - 0.05), Vector3(1.5, 1.9, 0.12), win_mat)
 			if fl > 1 and c % 2 == 1:
 				_box(b, Vector3(wx, wy - 0.85, d * 0.5 + 0.55), Vector3(2.2, 0.65, 1.0), trim_mat)
+			elif VisualMaterials._is_hq():
+				CityDetailFactory._thin(b, Vector3(wx, wy - 1.0, d * 0.5 + 0.12), Vector3(1.8, 0.12, 0.25), trim_mat)
+				CityDetailFactory._thin(b, Vector3(wx, wy + 1.05, d * 0.5 + 0.1), Vector3(1.9, 0.2, 0.2), trim_mat)
+	CityDetailFactory.roof_details(b, w - 1.2, d - 1.2, h + 1.8, false)
+	for ex in [-w * 0.28, w * 0.28]:
+		CityDetailFactory.entrance(b, ex, -d * 0.5)
 
 static func _build_panelka(parent: Node3D, pos: Vector3, w: float, d: float, floors: int, wall_col: Color, shop_sign_col: Color) -> void:
 	var b := Node3D.new()
@@ -125,6 +133,18 @@ static func _build_panelka(parent: Node3D, pos: Vector3, w: float, d: float, flo
 			_box(b, Vector3(wx, wy, -d * 0.5 - 0.06), Vector3(2.1, 1.5, 0.12), win_mat)
 			if c % 2 == 0:
 				_box(b, Vector3(wx, wy - 0.35, d * 0.5 + 0.55), Vector3(2.8, 1.1, 0.95), balcony_mat)
+			elif VisualMaterials._is_hq():
+				CityDetailFactory._thin(b, Vector3(wx, wy - 0.82, d * 0.5 + 0.12), Vector3(2.3, 0.1, 0.22), balcony_mat)
+	# межпанельные швы
+	if VisualMaterials._is_hq():
+		var seam_m := _mat(wall_col.darkened(0.18), 0.9)
+		for fl in range(1, floors):
+			CityDetailFactory._thin(b, Vector3(0, 1.5 + float(fl) * 3.0, d * 0.5 + 0.03), Vector3(w, 0.06, 0.04), seam_m)
+			CityDetailFactory._thin(b, Vector3(0, 1.5 + float(fl) * 3.0, -d * 0.5 - 0.03), Vector3(w, 0.06, 0.04), seam_m)
+	CityDetailFactory.roof_details(b, w + 0.2, d + 0.2, h + 0.8, true)
+	var n_ent := maxi(1, int(w / 12.0))
+	for i in range(n_ent):
+		CityDetailFactory.entrance(b, -w * 0.5 + w * (float(i) + 0.5) / float(n_ent), -d * 0.5)
 
 # Школа Алматы (светлый фасад, широкий вход, вывеска и школьный двор)
 static func _build_school_building(parent: Node3D, pos: Vector3) -> void:
@@ -150,6 +170,11 @@ static func _build_school_building(parent: Node3D, pos: Vector3) -> void:
 		for wx in [-9.0, -5.0, 5.0, 9.0]:
 			_box(b, Vector3(wx, fl, -7.08), Vector3(2.6, 1.8, 0.14), win_m)
 			_box(b, Vector3(wx, fl, 7.08), Vector3(2.6, 1.8, 0.14), win_m)
+	CityDetailFactory.roof_details(b, 24.0, 14.0, 11.8, false)
+	# Флагшток с флагом РК у школы
+	_cyl(b, Vector3(-10.5, 4.0, -9.5), 0.06, 0.08, 8.0, _mat(Color(0.8, 0.82, 0.85), 0.4, 0.6))
+	var flag_m := _mat(Color(0.0, 0.69, 0.79), 0.6)
+	_box(b, Vector3(-9.6, 7.3, -9.5), Vector3(1.8, 1.0, 0.04), flag_m)
 
 # Торговый центр (ТРЦ) со стеклянным атриумом и подсветкой
 static func _build_mall_trc(parent: Node3D, pos: Vector3) -> void:
@@ -167,6 +192,11 @@ static func _build_mall_trc(parent: Node3D, pos: Vector3) -> void:
 	_box(b, Vector3(0, 7.0, 0), Vector3(26.0, 14.0, 18.0), facade_m)
 	_box(b, Vector3(0, 7.5, -9.1), Vector3(16.0, 11.5, 0.4), atrium_m)
 	_box(b, Vector3(0, 14.6, -9.1), Vector3(18.0, 1.8, 0.4), neon_m)
+	CityDetailFactory.roof_details(b, 26.0, 18.0, 14.0, true)
+	# Козырёк над входом и флаги
+	_box(b, Vector3(0, 3.6, -10.4), Vector3(10.0, 0.3, 2.6), _mat(Color(0.3, 0.32, 0.36), 0.5, 0.4))
+	for fx in [-11.0, -8.5, 8.5, 11.0]:
+		_cyl(b, Vector3(fx, 4.0, -11.0), 0.05, 0.06, 8.0, _mat(Color(0.8, 0.82, 0.85), 0.4, 0.6))
 
 # АЗС (Автозаправочная станция с навесом и топливными колонками)
 static func _build_gas_station_azs(parent: Node3D, pos: Vector3) -> void:
@@ -266,6 +296,11 @@ static func _build_modern_glass_tower(parent: Node3D, pos: Vector3, w: float, d:
 	while floor_y < h:
 		_box(b, Vector3(0, floor_y, 0), Vector3(w + 0.35, 0.45, d + 0.35), frame_mat)
 		floor_y += 4.0
+	CityDetailFactory.glass_mullions(b, w, d, h)
+	# стеклянный вход-тамбур и козырёк
+	_box(b, Vector3(0, 0.0 + 1.6, d * 0.5 + 1.2), Vector3(5.0, 3.2, 2.4), _window_mat(glass_col.lightened(0.2), Color(1.0, 0.92, 0.7), 1.4))
+	CityDetailFactory._thin(b, Vector3(0, 3.4, d * 0.5 + 1.6), Vector3(7.0, 0.25, 3.4), frame_mat)
+	CityDetailFactory.roof_details(b, w, d, h, true)
 
 static func build_alatau_mountains_backdrop(parent: Node3D) -> void:
 	var backdrop := Node3D.new()
@@ -396,6 +431,16 @@ static func build_distant_skyline(parent: Node3D, center: Vector3) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.9
+	# v8.6: на дальних домах видны этажи и окна (ночью окна светятся)
+	mat.albedo_texture = _skyline_window_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = true
+	mat.uv1_scale = Vector3(1.0 / 4.0, 1.0 / 3.2, 1.0 / 4.0)
+	if GameSettings.is_dark_time():
+		mat.emission_enabled = true
+		mat.emission_texture = _skyline_window_texture(true)
+		mat.emission = Color(1.0, 0.85, 0.55)
+		mat.emission_energy_multiplier = 0.9
 	box.material = mat
 	mm.mesh = box
 	var rng := RandomNumberGenerator.new()
@@ -427,6 +472,17 @@ static func build_distant_skyline(parent: Node3D, center: Vector3) -> void:
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mmi)
+
+static func _skyline_window_texture(glow: bool = false) -> ImageTexture:
+	var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
+	img.fill(Color.BLACK if glow else Color(1, 1, 1))
+	for y in range(8, 26):
+		for x in range(6, 26):
+			if glow:
+				img.set_pixel(x, y, Color(1, 1, 1) if (x + y * 7) % 3 != 0 else Color.BLACK)
+			else:
+				img.set_pixel(x, y, Color(0.42, 0.50, 0.60))
+	return ImageTexture.create_from_image(img)
 
 static func spawn_bus_stop(parent: Node3D, pos: Vector3) -> void:
 	var s := Node3D.new()
