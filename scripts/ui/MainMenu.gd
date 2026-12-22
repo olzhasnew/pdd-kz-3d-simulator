@@ -355,4 +355,8 @@ func _on_start_pressed() -> void:
 	_apply_voice_choice()
 	GameSettings.save_settings()
 
+	# Android: режимы кроме бесплатных открываются подпиской Google Play
+	if not Subscription.can_play(GameSettings.current_mode):
+		PaywallDialog.open(self, GameSettings.current_mode, _on_start_pressed)
+		return
 	get_tree().change_scene_to_file("res://scenes/MainCity.tscn")

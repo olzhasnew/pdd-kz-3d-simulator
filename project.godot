@@ -26,6 +26,11 @@ AudioVoiceManager="*res://scripts/autoload/AudioVoiceManager.gd"
 PddManager="*res://scripts/autoload/PddManager.gd"
 ProgressManager="*res://scripts/autoload/ProgressManager.gd"
 CustomRouteManager="*res://scripts/autoload/CustomRouteManager.gd"
+Subscription="*res://scripts/autoload/Subscription.gd"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg")
 
 [display]
 
