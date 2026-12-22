@@ -365,6 +365,8 @@ func shift_gear_up() -> void:
 
 func _gear_hint_name() -> String:
 	if current_gear == -1:
+		if transmission == TransmissionType.AUTOMATIC and _pedal_reverse:
+			return "R (задний ход) — держите [↓]/[S], вперёд — [↑]/[W]"
 		return "R (задний ход) — газ [W] везёт назад, вперёд — [R]"
 	if current_gear == 0:
 		return "N (нейтраль)"
@@ -402,8 +404,9 @@ func _physics_process(delta: float) -> void:
 		if hint_timer <= 0.0:
 			hint_text = ""
 
-	_check_out_of_bounds(delta)
-	_check_wheels_on_curb(delta)
+	if not PddManager.is_in_replay:
+		_check_out_of_bounds(delta)
+		_check_wheels_on_curb(delta)
 
 	if PddManager.is_paused_for_quiz or PddManager.is_in_replay or not PddManager.is_exam_active:
 		engine_force = 0.0
@@ -418,6 +421,9 @@ func _physics_process(delta: float) -> void:
 	var throttle_input := maxf(Input.get_action_strength("throttle"), GameSettings.touch_throttle)
 	var brake_input := maxf(Input.get_action_strength("brake"), GameSettings.touch_brake)
 	clutch_value = maxf(Input.get_action_strength("clutch"), GameSettings.touch_clutch)
+	var pedals := _auto_reverse_pedals(throttle_input, brake_input)
+	throttle_input = pedals.x
+	brake_input = pedals.y
 	current_throttle_load = throttle_input
 
 	# Электронный стояночный тормоз (как в современных авто): нажали газ на передаче — ручник снимается сам.
@@ -513,6 +519,42 @@ func _apply_stability(_delta: float) -> void:
 	# Лёгкий прижим, растущий со скоростью
 	var v := linear_velocity.length()
 	apply_central_force(-b.y * mass * 0.004 * v * v)
+
+# v8.7.2: задний ход на АКПП «как в игре»: остановились → отпустили и снова нажали «тормоз/вниз» —
+# включается R и та же клавиша везёт назад; «газ/вверх» на R тормозит, а после остановки включает D.
+# Тормоз, зажатый с ходу до полной остановки, остаётся тормозом — у светофора машина назад не покатится.
+var _prev_down_pressed := false
+var _pedal_reverse := false # R включён педалью «вниз» (а не клавишей [F]) — педали меняются местами
+func _auto_reverse_pedals(up: float, down: float) -> Vector2:
+	var down_pressed := down > 0.3
+	var down_edge := down_pressed and not _prev_down_pressed
+	_prev_down_pressed = down_pressed
+	if current_gear != -1:
+		_pedal_reverse = false
+	if transmission != TransmissionType.AUTOMATIC or not engine_running or current_gear == 0:
+		return Vector2(up, down)
+	if current_gear == -1 and not _pedal_reverse:
+		return Vector2(up, down) # R по клавише [F]: газ [W] везёт назад, как раньше
+	var standing := telemetry != null and telemetry.speed_kmh < 1.5
+	if current_gear > 0:
+		if standing and down_edge and up < 0.1:
+			current_gear = -1
+			auto_display_gear = -1
+			_pedal_reverse = true
+			if AudioVoiceManager:
+				AudioVoiceManager.play_gear_shift_click()
+			show_hint("Передача R — задний ход: держите [↓]/[S]. Вперёд — [↑]/[W]", 2.5)
+		else:
+			return Vector2(up, down)
+	elif standing and up > 0.3 and down < 0.1:
+		current_gear = 1
+		auto_display_gear = 1
+		if AudioVoiceManager:
+			AudioVoiceManager.play_gear_shift_click()
+		show_hint("Передача D — вперёд", 1.6)
+		return Vector2(up, down)
+	# На R педали меняются местами: «вниз» — газ назад, «вверх» — тормоз
+	return Vector2(down, up)
 
 func _check_out_of_bounds(delta: float) -> void:
 	var pos := global_position
