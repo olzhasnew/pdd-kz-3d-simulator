@@ -35,7 +35,10 @@ runs:
         sed -i -E 's/org\.godotengine:godot:[0-9.]+stable/org.godotengine:godot:'"${GODOT_VERSION}"'.0.stable/' godot-google-play-billing/build.gradle.kts
         grep -n 'org.godotengine:godot' godot-google-play-billing/build.gradle.kts
         chmod +x gradlew
-        ./gradlew --no-daemon :godot-google-play-billing:assemble
+        # Plugin/dependency lookups on the Gradle Plugin Portal sometimes fail transiently
+        # ("plugin ... was not found"): retry once with refreshed dependencies.
+        ./gradlew --no-daemon :godot-google-play-billing:assemble \
+          || { sleep 20; ./gradlew --no-daemon --refresh-dependencies :godot-google-play-billing:assemble; }
         mkdir -p "$GITHUB_WORKSPACE/addons/GodotGooglePlayBilling/bin"
         cp -r addons/GodotGooglePlayBilling/bin/. "$GITHUB_WORKSPACE/addons/GodotGooglePlayBilling/bin/"
         # The checkout sits inside the Godot project: remove it so Godot does not import its scripts
