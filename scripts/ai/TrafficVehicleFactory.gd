@@ -194,6 +194,8 @@ static func _build_detailed_mesh(bot: TrafficCarAI, v_type: VehicleType, custom_
 	right_blk.visible = false
 	bot.right_blinker_node = right_blk
 
+	# v8.7: кузов, колёса, стёкла — одной сеткой (поворотники и мигалки остаются отдельно)
+	StaticMeshMerger.merge_direct(visual, 220.0)
 	return l
 
 static func _add_emergency_bar(bot: TrafficCarAI, parent: Node3D, pos: Vector3) -> void:
@@ -211,6 +213,8 @@ static func _add_emergency_bar(bot: TrafficCarAI, parent: Node3D, pos: Vector3) 
 
 	var b_mi := _box(parent, pos + Vector3(-0.30, 0, 0), Vector3(0.45, 0.18, 0.24), blue_m)
 	var r_mi := _box(parent, pos + Vector3(0.30, 0, 0), Vector3(0.45, 0.18, 0.24), red_m)
+	b_mi.set_meta("no_merge", true)
+	r_mi.set_meta("no_merge", true)
 	bot.siren_blue_mesh = b_mi
 	bot.siren_red_mesh = r_mi
 

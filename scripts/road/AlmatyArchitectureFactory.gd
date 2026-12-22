@@ -70,6 +70,7 @@ static func build_almaty_block(parent: Node3D, center: Vector3, size_x: float, s
 	_spawn_street_furniture(root, Vector3(0.0, 0.12, size_z * 0.45), 180.0)
 	_spawn_street_furniture(root, Vector3(-size_x * 0.45, 0.12, 0.0), 90.0)
 	_spawn_street_furniture(root, Vector3(size_x * 0.45, 0.12, 0.0), -90.0)
+	AtmosphereFactory.scatter_grass(root, size_x * 0.5 - 4.6, -(size_z * 0.5 - 4.6), size_z * 0.5 - 4.6, 700)
 
 static func _build_stalinka(parent: Node3D, pos: Vector3, w: float, d: float, h: float, wall_col: Color, shop_sign_col: Color) -> void:
 	var b := Node3D.new()
@@ -204,6 +205,8 @@ static func _build_gas_station_azs(parent: Node3D, pos: Vector3) -> void:
 	b.position = pos
 	parent.add_child(b)
 
+	CityDetailFactory._no_grass(parent, Rect2(pos.x - 9.0, pos.z - 9.0, 18.0, 18.0))
+	CityDetailFactory._thin(b, Vector3(0, 0.1, 0), Vector3(17.0, 0.04, 17.0), VisualMaterials.asphalt())
 	var brand_m := _mat(Color(0.08, 0.56, 0.34), 0.4)
 	var yellow_m := _mat(Color(0.96, 0.78, 0.10), 0.4)
 	var shop_m := _mat(Color(0.92, 0.94, 0.96), 0.5)
