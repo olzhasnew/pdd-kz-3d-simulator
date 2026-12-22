@@ -23,8 +23,8 @@ func _physics_process(delta: float) -> void:
 			if require_reverse and not _entered_in_reverse:
 				PddManager.register_violation(
 					"GARAGE_NOT_REVERSE",
-					"Регламент СпецЦОНа (Гараж)",
-					"Заезд в бокс должен выполняться задним ходом",
+					tr("Регламент СпецЦОНа (Гараж)"),
+					tr("Заезд в бокс должен выполняться задним ходом"),
 					TrafficViolation.Severity.MODERATE
 				)
 			else:

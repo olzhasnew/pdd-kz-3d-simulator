@@ -222,7 +222,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not GameSettings.tts_enabled:
 			DisplayServer.tts_stop()
 		GameSettings.save_settings()
-		show_hint("Голос инструктора: %s [N]" % ("ВКЛ" if GameSettings.tts_enabled else "ВЫКЛ"), 2.0)
+		show_hint(tr("Голос инструктора: %s [N]") % (tr("ВКЛ") if GameSettings.tts_enabled else tr("ВЫКЛ")), 2.0)
 	elif event.is_action_pressed("toggle_seatbelt"):
 		toggle_seatbelt()
 	elif event.is_action_pressed("toggle_hazard"):
@@ -280,9 +280,9 @@ func cycle_speed_limiter() -> void:
 
 func get_wiper_mode_name() -> String:
 	match wiper_mode:
-		1: return "Прерывист."
-		2: return "Быстро"
-		_: return "ВЫКЛ"
+		1: return tr("Прерывист.")
+		2: return tr("Быстро")
+		_: return tr("ВЫКЛ")
 
 func honk_horn() -> void:
 	if AudioVoiceManager:
@@ -305,13 +305,13 @@ func honk_horn() -> void:
 			break
 
 	if danger_ahead:
-		horn_feedback_text = "📢 Звуковой сигнал подан для предотвращения ДТП (Раздел 19, п. 19.10 ПДД РК — разрешено)"
+		horn_feedback_text = tr("📢 Звуковой сигнал подан для предотвращения ДТП (Раздел 19, п. 19.10 ПДД РК — разрешено)")
 		horn_feedback_timer = 3.0
 	else:
 		PddManager.register_violation(
 			"ILLEGAL_HORN_IN_CITY",
-			"Раздел 19, п. 19.10 ПДД РК",
-			"Подача звукового сигнала в населенном пункте без угрозы ДТП запрещена",
+			tr("Раздел 19, п. 19.10 ПДД РК"),
+			tr("Подача звукового сигнала в населенном пункте без угрозы ДТП запрещена"),
 			TrafficViolation.Severity.MINOR,
 			5.0
 		)
@@ -337,7 +337,7 @@ func toggle_right_blinker() -> void:
 
 func toggle_handbrake() -> void:
 	handbrake_engaged = not handbrake_engaged
-	show_hint("Ручник ПОДНЯТ [Space]" if handbrake_engaged else "Ручник опущен — можно ехать [W]", 2.0)
+	show_hint(tr("Ручник ПОДНЯТ [Space]") if handbrake_engaged else tr("Ручник опущен — можно ехать [W]"), 2.0)
 
 func toggle_headlights() -> void:
 	headlights_on = not headlights_on
@@ -361,17 +361,17 @@ func shift_gear_up() -> void:
 	if current_gear != prev and AudioVoiceManager:
 		AudioVoiceManager.play_gear_shift_click()
 	if current_gear != prev:
-		show_hint("Передача: %s" % _gear_hint_name(), 1.6)
+		show_hint(tr("Передача: %s") % _gear_hint_name(), 1.6)
 
 func _gear_hint_name() -> String:
 	if current_gear == -1:
 		if transmission == TransmissionType.AUTOMATIC and _pedal_reverse:
-			return "R (задний ход) — держите [↓]/[S], вперёд — [↑]/[W]"
-		return "R (задний ход) — газ [W] везёт назад, вперёд — [R]"
+			return tr("R (задний ход) — держите [↓]/[S], вперёд — [↑]/[W]")
+		return tr("R (задний ход) — газ [W] везёт назад, вперёд — [R]")
 	if current_gear == 0:
-		return "N (нейтраль)"
+		return tr("N (нейтраль)")
 	if transmission == TransmissionType.AUTOMATIC:
-		return "D (вперёд)"
+		return tr("D (вперёд)")
 	return str(current_gear)
 
 func shift_gear_down() -> void:
@@ -384,7 +384,7 @@ func shift_gear_down() -> void:
 	if current_gear != prev and AudioVoiceManager:
 		AudioVoiceManager.play_gear_shift_click()
 	if current_gear != prev:
-		show_hint("Передача: %s" % _gear_hint_name(), 2.2)
+		show_hint(tr("Передача: %s") % _gear_hint_name(), 2.2)
 
 func switch_camera() -> void:
 	if smooth_camera:
@@ -430,15 +430,15 @@ func _physics_process(delta: float) -> void:
 	# Раньше машина просто стояла на месте, и игрок не понимал почему.
 	if handbrake_engaged and throttle_input > 0.15 and current_gear != 0 and engine_running and brake_input < 0.1:
 		handbrake_engaged = false
-		show_hint("Ручник снят автоматически. Поставить/снять вручную — [Space]", 3.0)
+		show_hint(tr("Ручник снят автоматически. Поставить/снять вручную — [Space]"), 3.0)
 
 	# Заглохший двигатель (МКПП): выжмите сцепление [Shift] и дайте газ — мотор заведётся снова
 	if not engine_running and throttle_input > 0.15:
 		if transmission == TransmissionType.AUTOMATIC or clutch_value > 0.6 or current_gear == 0:
 			engine_running = true
-			show_hint("Двигатель снова заведён", 2.0)
+			show_hint(tr("Двигатель снова заведён"), 2.0)
 		elif hint_timer <= 0.0:
-			show_hint("Двигатель заглох! Выжмите сцепление [Shift] и нажмите газ [W] (или [F] — понизить передачу)", 3.0)
+			show_hint(tr("Двигатель заглох! Выжмите сцепление [Shift] и нажмите газ [W] (или [F] — понизить передачу)"), 3.0)
 
 	# Электронный ограничитель скорости [U] (40 или 60 км/ч)
 	var eff_throttle := throttle_input
@@ -543,7 +543,7 @@ func _auto_reverse_pedals(up: float, down: float) -> Vector2:
 			_pedal_reverse = true
 			if AudioVoiceManager:
 				AudioVoiceManager.play_gear_shift_click()
-			show_hint("Передача R — задний ход: держите [↓]/[S]. Вперёд — [↑]/[W]", 2.5)
+			show_hint(tr("Передача R — задний ход: держите [↓]/[S]. Вперёд — [↑]/[W]"), 2.5)
 		else:
 			return Vector2(up, down)
 	elif standing and up > 0.3 and down < 0.1:
@@ -551,7 +551,7 @@ func _auto_reverse_pedals(up: float, down: float) -> Vector2:
 		auto_display_gear = 1
 		if AudioVoiceManager:
 			AudioVoiceManager.play_gear_shift_click()
-		show_hint("Передача D — вперёд", 1.6)
+		show_hint(tr("Передача D — вперёд"), 1.6)
 		return Vector2(up, down)
 	# На R педали меняются местами: «вниз» — газ назад, «вверх» — тормоз
 	return Vector2(down, up)
@@ -575,7 +575,7 @@ func _check_out_of_bounds(delta: float) -> void:
 		_flipped_timer = 0.0
 	if lost or _flipped_timer > 2.0:
 		_flipped_timer = 0.0
-		_recover_to_road("Машина за пределами карты — возвращаем на дорогу" if lost else "Машина перевернулась — ставим обратно на колёса")
+		_recover_to_road(tr("Машина за пределами карты — возвращаем на дорогу") if lost else tr("Машина перевернулась — ставим обратно на колёса"))
 
 func _inside_map(pos: Vector3) -> bool:
 	return pos.x > MAP_MIN.x and pos.x < MAP_MAX.x and pos.z > MAP_MIN.y and pos.z < MAP_MAX.y
@@ -607,14 +607,14 @@ func _check_safety_systems(delta: float) -> void:
 		_unbelted_dist = 0.0
 	if not seatbelt_fastened and telemetry.speed_kmh > 3.0 and _unbelted_dist < GRACE_DISTANCE_M:
 		if hint_timer <= 0.0:
-			show_hint("Пристегните ремень — нажмите [B]", 1.5)
+			show_hint(tr("Пристегните ремень — нажмите [B]"), 1.5)
 	if not seatbelt_fastened and telemetry.speed_kmh > 8.5 and _unbelted_dist >= GRACE_DISTANCE_M:
 		if not _seatbelt_violation_reported:
 			_seatbelt_violation_reported = true
 			PddManager.register_violation(
 				"NO_SEATBELT",
-				"Раздел 2, п. 2.1.2 ПДД РК",
-				"Движение с непристегнутым ремнем безопасности — пристегнитесь клавишей [B]",
+				tr("Раздел 2, п. 2.1.2 ПДД РК"),
+				tr("Движение с непристегнутым ремнем безопасности — пристегнитесь клавишей [B]"),
 				TrafficViolation.Severity.MINOR
 			)
 		_seatbelt_chime_timer += delta
@@ -627,7 +627,7 @@ func _check_safety_systems(delta: float) -> void:
 
 	# 1b. Предупреждение о скорости ДО штрафа (штраф — при превышении на 10+ км/ч)
 	if is_instance_valid(telemetry.current_lane) and telemetry.speed_kmh > telemetry.current_lane.speed_limit_kmh + 2.0:
-		show_hint("⚠ Скорость %d км/ч — лимит %d! Отпустите газ [W]" % [int(telemetry.speed_kmh), int(telemetry.current_lane.speed_limit_kmh)], 0.6)
+		show_hint(tr("⚠ Скорость %d км/ч — лимит %d! Отпустите газ [W]") % [int(telemetry.speed_kmh), int(telemetry.current_lane.speed_limit_kmh)], 0.6)
 
 	# 2. Контроль стеклоочистителей в дождь / снегопад [X]
 	if GameSettings.weather_mode != GameSettings.WeatherMode.CLEAR and wiper_mode == 0 and telemetry.speed_kmh > 16.0:
@@ -636,8 +636,8 @@ func _check_safety_systems(delta: float) -> void:
 			_wipers_missing_timer = 0.0
 			PddManager.register_violation(
 				"NO_WIPERS_IN_RAIN",
-				"ПДД РК (Стеклоочистители)",
-				"Движение в дождь / снегопад без включенных стеклоочистителей — включите [X]",
+				tr("ПДД РК (Стеклоочистители)"),
+				tr("Движение в дождь / снегопад без включенных стеклоочистителей — включите [X]"),
 				TrafficViolation.Severity.MINOR,
 				12.0
 			)
@@ -651,8 +651,8 @@ func _check_safety_systems(delta: float) -> void:
 			_hazard_drive_dist = 0.0
 			PddManager.register_violation(
 				"MISUSE_HAZARD_LIGHTS",
-				"Раздел 7, п. 7.1 ПДД РК",
-				"Длительное движение с включенной аварийной сигнализацией без неисправности ТС",
+				tr("Раздел 7, п. 7.1 ПДД РК"),
+				tr("Длительное движение с включенной аварийной сигнализацией без неисправности ТС"),
 				TrafficViolation.Severity.MINOR,
 				12.0
 			)
@@ -684,8 +684,8 @@ func _check_front_safe_distance(delta: float) -> void:
 					_tailgate_timer = 0.0
 					PddManager.register_violation(
 						"UNSAFE_FOLLOWING_DISTANCE",
-						"Раздел 9, п. 9.10 ПДД РК",
-						"Несоблюдение безопасной дистанции до впереди идущего ТС (%.1f м / %.1f сек)" % [dist, front_headway_sec],
+						tr("Раздел 9, п. 9.10 ПДД РК"),
+						tr("Несоблюдение безопасной дистанции до впереди идущего ТС (%.1f м / %.1f сек)") % [dist, front_headway_sec],
 						TrafficViolation.Severity.MINOR,
 						8.0
 					)
@@ -770,8 +770,8 @@ func _process_blinker_auto_cancel(delta: float) -> void:
 			_blinker_straight_distance = 0.0
 			PddManager.register_violation(
 				"FORGOT_BLINKER_OFF",
-				"п. 8.2 ПДД РК",
-				"Указатель поворота не выключен после завершения маневра",
+				tr("п. 8.2 ПДД РК"),
+				tr("Указатель поворота не выключен после завершения маневра"),
 				TrafficViolation.Severity.MINOR,
 				10.0
 			)
@@ -785,7 +785,7 @@ func _check_lighting_rules() -> void:
 	if not headlights_on and telemetry.speed_kmh > 3.0:
 		_no_lights_dist += (telemetry.speed_kmh / 3.6) * get_physics_process_delta_time()
 		if _no_lights_dist < GRACE_DISTANCE_M and hint_timer <= 0.0 and seatbelt_fastened:
-			show_hint("Включите ближний свет — нажмите [L]", 1.5)
+			show_hint(tr("Включите ближний свет — нажмите [L]"), 1.5)
 	elif headlights_on:
 		_no_lights_dist = 0.0
 
@@ -794,15 +794,15 @@ func _check_lighting_rules() -> void:
 		if GameSettings.is_dark_time():
 			PddManager.register_violation(
 				"NO_HEADLIGHTS_NIGHT",
-				"п. 19.1 ПДД РК",
-				"Движение в темное время суток / сумерках без включенного ближнего света фар",
+				tr("п. 19.1 ПДД РК"),
+				tr("Движение в темное время суток / сумерках без включенного ближнего света фар"),
 				TrafficViolation.Severity.MODERATE
 			)
 		else:
 			PddManager.register_violation(
 				"NO_HEADLIGHTS",
-				"п. 19.5 ПДД РК",
-				"Движение без включенного ближнего света фар или ДХО",
+				tr("п. 19.5 ПДД РК"),
+				tr("Движение без включенного ближнего света фар или ДХО"),
 				TrafficViolation.Severity.MINOR
 			)
 
@@ -817,8 +817,8 @@ func _check_lighting_rules() -> void:
 			if dist < 145.0 and fwd.dot(to_other.normalized()) > 0.72:
 				PddManager.register_violation(
 					"HIGH_BEAM_DAZZLE",
-					"п. 19.2 ПДД РК",
-					"Ослепление встречного/попутного ТС дальним светом фар на дистанции менее 150 м",
+					tr("п. 19.2 ПДД РК"),
+					tr("Ослепление встречного/попутного ТС дальним светом фар на дистанции менее 150 м"),
 					TrafficViolation.Severity.MODERATE,
 					6.0
 				)
@@ -841,8 +841,8 @@ func _calculate_drive_force(throttle: float) -> float:
 		engine_running = false
 		PddManager.register_violation(
 			"ENGINE_STALL",
-			"Регламент СпецЦОНа",
-			"Допущена остановка двигателя (заглох при трогании с повышенной передачи)",
+			tr("Регламент СпецЦОНа"),
+			tr("Допущена остановка двигателя (заглох при трогании с повышенной передачи)"),
 			TrafficViolation.Severity.MINOR
 		)
 		return 0.0
@@ -872,8 +872,8 @@ func _check_hill_rollback() -> void:
 					live_rollback_cm = 0
 					PddManager.register_violation(
 						"HILL_ROLLBACK",
-						"Регламент СпецЦОНа (Подъем)",
-						"Откат назад более чем на 30 см при трогании на подъеме",
+						tr("Регламент СпецЦОНа (Подъем)"),
+						tr("Откат назад более чем на 30 см при трогании на подъеме"),
 						TrafficViolation.Severity.MODERATE
 					)
 	else:
@@ -887,18 +887,18 @@ func _on_body_entered(body: Node) -> void:
 		if telemetry and telemetry.speed_kmh > 5.0:
 			PddManager.register_violation(
 				"CURB_HIT",
-				"п. 10.1 ПДД РК",
-				"Наезд на бордюр — держите безопасный боковой интервал",
+				tr("п. 10.1 ПДД РК"),
+				tr("Наезд на бордюр — держите безопасный боковой интервал"),
 				TrafficViolation.Severity.MINOR,
 				6.0
 			)
-			show_hint("Наезд на бордюр — держитесь дальше от края дороги", 3.0)
+			show_hint(tr("Наезд на бордюр — держитесь дальше от края дороги"), 3.0)
 		return
 	if body.is_in_group("traffic") or body.is_in_group("obstacles"):
 		PddManager.register_violation(
 			"COLLISION",
-			"ДТП / Наезд на препятствие",
-			"Столкновение с другим ТС или элементом дорожной инфраструктуры",
+			tr("ДТП / Наезд на препятствие"),
+			tr("Столкновение с другим ТС или элементом дорожной инфраструктуры"),
 			TrafficViolation.Severity.CRITICAL
 		)
 

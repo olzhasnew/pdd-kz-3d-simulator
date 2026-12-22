@@ -28,35 +28,37 @@ extends Control
 @export var dashboard_button: Button
 @export var theory_quiz_panel: TheoryQuizPanel
 
+const LANGUAGES: Array[String] = ["ru", "kk", "en"] # порядок пунктов lang_option
+
 var _route_ids: Array[String] = []
 
 func _ready() -> void:
-	if cadet_input: cadet_input.text = GameSettings.cadet_name
-	if school_input: school_input.text = GameSettings.driving_school_name
+	if cadet_input: cadet_input.text = tr(GameSettings.cadet_name)
+	if school_input: school_input.text = tr(GameSettings.driving_school_name)
 
 	if mode_option:
 		mode_option.clear()
-		mode_option.add_item("Обучение с нуля", GameSettings.GameMode.BEGINNER_TUTORIAL)
-		mode_option.add_item("Экзамен в городе", GameSettings.GameMode.CITY_EXAM)
-		mode_option.add_item("Экзамен на автодроме", GameSettings.GameMode.AUTODROME_EXAM)
-		mode_option.add_item("Подъём в гору (Достык)", GameSettings.GameMode.DOSTYK_HILL_DRILL)
-		mode_option.add_item("Параллельная парковка", GameSettings.GameMode.PARALLEL_PARKING_DRILL)
-		mode_option.add_item("Регулировщик", GameSettings.GameMode.REGULATOR_DRILL)
-		mode_option.add_item("Ж/Д переезд", GameSettings.GameMode.RAILWAY_DRILL)
-		mode_option.add_item("Свободная езда по Алматы", GameSettings.GameMode.FREE_DRIVE)
+		mode_option.add_item(tr("Обучение с нуля"), GameSettings.GameMode.BEGINNER_TUTORIAL)
+		mode_option.add_item(tr("Экзамен в городе"), GameSettings.GameMode.CITY_EXAM)
+		mode_option.add_item(tr("Экзамен на автодроме"), GameSettings.GameMode.AUTODROME_EXAM)
+		mode_option.add_item(tr("Подъём в гору (Достык)"), GameSettings.GameMode.DOSTYK_HILL_DRILL)
+		mode_option.add_item(tr("Параллельная парковка"), GameSettings.GameMode.PARALLEL_PARKING_DRILL)
+		mode_option.add_item(tr("Регулировщик"), GameSettings.GameMode.REGULATOR_DRILL)
+		mode_option.add_item(tr("Ж/Д переезд"), GameSettings.GameMode.RAILWAY_DRILL)
+		mode_option.add_item(tr("Свободная езда по Алматы"), GameSettings.GameMode.FREE_DRIVE)
 		mode_option.select(int(GameSettings.current_mode))
 
 	if route_option:
 		route_option.clear()
 		_route_ids.clear()
-		route_option.add_item("Маршрут: случайный", 0)
+		route_option.add_item(tr("Маршрут: случайный"), 0)
 		_route_ids.append("")
 		var sel_idx := 0
 		for i in range(CustomRouteManager.routes.size()):
 			var r: Dictionary = CustomRouteManager.routes[i]
 			var rid := str(r.get("id", ""))
 			var scnt: int = (r.get("steps", []) as Array).size()
-			route_option.add_item("Маршрут: %s (%d шагов)" % [r.get("name", ""), scnt], i + 1)
+			route_option.add_item(tr("Маршрут: %s (%d шагов)") % [tr(str(r.get("name", ""))), scnt], i + 1)
 			_route_ids.append(rid)
 			if rid == GameSettings.active_route_id:
 				sel_idx = i + 1
@@ -64,7 +66,7 @@ func _ready() -> void:
 
 	if car_option:
 		car_option.clear()
-		car_option.add_item("Электромобиль", GameSettings.CarModel.MODERN_EV)
+		car_option.add_item(tr("Электромобиль"), GameSettings.CarModel.MODERN_EV)
 		car_option.add_item("Chevrolet Cobalt", GameSettings.CarModel.CHEVROLET_COBALT)
 		car_option.add_item("Hyundai Accent", GameSettings.CarModel.HYUNDAI_ACCENT)
 		car_option.add_item("Toyota Camry", GameSettings.CarModel.TOYOTA_CAMRY)
@@ -72,59 +74,61 @@ func _ready() -> void:
 
 	if season_option:
 		season_option.clear()
-		season_option.add_item("Сезон: Весна", GameSettings.SeasonMode.SPRING)
-		season_option.add_item("Сезон: Лето", GameSettings.SeasonMode.SUMMER)
-		season_option.add_item("Сезон: Осень", GameSettings.SeasonMode.AUTUMN)
-		season_option.add_item("Сезон: Зима", GameSettings.SeasonMode.WINTER)
+		season_option.add_item(tr("Сезон: Весна"), GameSettings.SeasonMode.SPRING)
+		season_option.add_item(tr("Сезон: Лето"), GameSettings.SeasonMode.SUMMER)
+		season_option.add_item(tr("Сезон: Осень"), GameSettings.SeasonMode.AUTUMN)
+		season_option.add_item(tr("Сезон: Зима"), GameSettings.SeasonMode.WINTER)
 		season_option.select(int(GameSettings.season_mode))
 
 	if weather_option:
 		weather_option.clear()
-		weather_option.add_item("Погода: Ясно", GameSettings.WeatherMode.CLEAR)
-		weather_option.add_item("Погода: Дождь", GameSettings.WeatherMode.RAIN)
-		weather_option.add_item("Погода: Гололед", GameSettings.WeatherMode.WINTER_ICE)
+		weather_option.add_item(tr("Погода: Ясно"), GameSettings.WeatherMode.CLEAR)
+		weather_option.add_item(tr("Погода: Дождь"), GameSettings.WeatherMode.RAIN)
+		weather_option.add_item(tr("Погода: Гололед"), GameSettings.WeatherMode.WINTER_ICE)
 		weather_option.select(int(GameSettings.weather_mode))
 
 	if time_option:
 		time_option.clear()
-		time_option.add_item("Время: День", GameSettings.TimeOfDay.DAY)
-		time_option.add_item("Время: Утро", GameSettings.TimeOfDay.MORNING)
-		time_option.add_item("Время: Сумерки", GameSettings.TimeOfDay.DUSK)
-		time_option.add_item("Время: Ночь", GameSettings.TimeOfDay.NIGHT)
+		time_option.add_item(tr("Время: День"), GameSettings.TimeOfDay.DAY)
+		time_option.add_item(tr("Время: Утро"), GameSettings.TimeOfDay.MORNING)
+		time_option.add_item(tr("Время: Сумерки"), GameSettings.TimeOfDay.DUSK)
+		time_option.add_item(tr("Время: Ночь"), GameSettings.TimeOfDay.NIGHT)
 		time_option.select(int(GameSettings.time_of_day))
 
 	if traffic_option:
 		traffic_option.clear()
-		traffic_option.add_item("Трафик: обычный", GameSettings.TrafficDensity.NORMAL)
-		traffic_option.add_item("Трафик: час пик", GameSettings.TrafficDensity.RUSH_HOUR)
+		traffic_option.add_item(tr("Трафик: обычный"), GameSettings.TrafficDensity.NORMAL)
+		traffic_option.add_item(tr("Трафик: час пик"), GameSettings.TrafficDensity.RUSH_HOUR)
 		traffic_option.select(int(GameSettings.traffic_density))
 
 	if mirror_option:
 		mirror_option.clear()
-		mirror_option.add_item("Зеркало: авто", GameSettings.MirrorMode.AUTO_SMART)
-		mirror_option.add_item("Зеркало: салонное", GameSettings.MirrorMode.REAR_CENTER)
-		mirror_option.add_item("Зеркало: правое", GameSettings.MirrorMode.RIGHT_CURB)
-		mirror_option.add_item("Зеркало: левое", GameSettings.MirrorMode.LEFT_SIDE)
-		mirror_option.add_item("Зеркало: выкл", GameSettings.MirrorMode.OFF)
+		mirror_option.add_item(tr("Зеркало: авто"), GameSettings.MirrorMode.AUTO_SMART)
+		mirror_option.add_item(tr("Зеркало: салонное"), GameSettings.MirrorMode.REAR_CENTER)
+		mirror_option.add_item(tr("Зеркало: правое"), GameSettings.MirrorMode.RIGHT_CURB)
+		mirror_option.add_item(tr("Зеркало: левое"), GameSettings.MirrorMode.LEFT_SIDE)
+		mirror_option.add_item(tr("Зеркало: выкл"), GameSettings.MirrorMode.OFF)
 		mirror_option.select(int(GameSettings.mirror_mode))
 
 	if quality_option:
 		quality_option.clear()
-		quality_option.add_item("Графика: Низкая", GameSettings.GraphicsQuality.LOW)
-		quality_option.add_item("Графика: Средняя", GameSettings.GraphicsQuality.MEDIUM)
-		quality_option.add_item("Графика: Высокая", GameSettings.GraphicsQuality.HIGH)
+		quality_option.add_item(tr("Графика: Низкая"), GameSettings.GraphicsQuality.LOW)
+		quality_option.add_item(tr("Графика: Средняя"), GameSettings.GraphicsQuality.MEDIUM)
+		quality_option.add_item(tr("Графика: Высокая"), GameSettings.GraphicsQuality.HIGH)
 		quality_option.select(int(GameSettings.graphics_quality))
 
 	if lang_option:
 		lang_option.clear()
-		lang_option.add_item("Инструктор: Русский (RU)", 0)
+		lang_option.add_item("Язык: Русский (RU)", 0)
 		lang_option.add_item("Нұсқаушы: Қазақша (KK)", 1)
-		lang_option.select(0 if GameSettings.language == "ru" else 1)
+		lang_option.add_item("Language: English (EN)", 2)
+		lang_option.select(maxi(0, LANGUAGES.find(GameSettings.language)))
+		lang_option.item_selected.connect(func(i: int): _switch_language(LANGUAGES[i]))
 
 	if trans_option:
 		trans_option.clear()
-		trans_option.add_item("КПП: АКПП", 0)
-		trans_option.add_item("КПП: МКПП", 1)
+		trans_option.add_item(tr("КПП: АКПП"), 0)
+		trans_option.add_item(tr("КПП: МКПП"), 1)
 		trans_option.select(1 if GameSettings.use_manual_transmission else 0)
 
 	if steer_slider:
@@ -164,10 +168,10 @@ func _build_minimal_menu() -> void:
 		return
 	var title := vbox.get_node_or_null("TitleLabel") as Label
 	if title:
-		title.text = "ПДД РК 3D"
+		title.text = tr("ПДД РК 3D")
 		title.add_theme_font_size_override("font_size", 34)
 	var sub := Label.new()
-	sub.text = "Тренажёр вождения • Алматы"
+	sub.text = tr("Тренажёр вождения • Алматы")
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.modulate = Color(1, 1, 1, 0.6)
 	vbox.add_child(sub)
@@ -188,9 +192,9 @@ func _build_minimal_menu() -> void:
 		vbox.remove_child(c)
 		inner.add_child(c)
 	if start_button:
-		start_button.text = "▶ Начать выбранный режим"
+		start_button.text = tr("▶ Начать выбранный режим")
 	var credit := Label.new()
-	credit.text = "3D-модель электромобиля: «Car Concept», Eric Chadwick / Darmstadt Graphics Group, Khronos glTF Sample Assets, CC BY 4.0"
+	credit.text = tr("3D-модель электромобиля: «Car Concept», Eric Chadwick / Darmstadt Graphics Group, Khronos glTF Sample Assets, CC BY 4.0")
 	credit.add_theme_font_size_override("font_size", 11)
 	credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	credit.modulate = Color(1, 1, 1, 0.5)
@@ -200,10 +204,10 @@ func _build_minimal_menu() -> void:
 	spacer.custom_minimum_size = Vector2(0, 10)
 	vbox.add_child(spacer)
 	var big: Array[Control] = [spacer,
-		_big_button("Поездить по Алматы", Color(0.10, 0.52, 0.30), GameSettings.GameMode.FREE_DRIVE),
-		_big_button("Автодром", Color(0.16, 0.36, 0.62), GameSettings.GameMode.AUTODROME_EXAM),
-		_big_button("Обучение с нуля", Color(0.20, 0.27, 0.36), GameSettings.GameMode.BEGINNER_TUTORIAL),
-		_big_button("Экзамен в городе", Color(0.20, 0.27, 0.36), GameSettings.GameMode.CITY_EXAM)]
+		_big_button(tr("Поездить по Алматы"), Color(0.10, 0.52, 0.30), GameSettings.GameMode.FREE_DRIVE),
+		_big_button(tr("Автодром"), Color(0.16, 0.36, 0.62), GameSettings.GameMode.AUTODROME_EXAM),
+		_big_button(tr("Обучение с нуля"), Color(0.20, 0.27, 0.36), GameSettings.GameMode.BEGINNER_TUTORIAL),
+		_big_button(tr("Экзамен в городе"), Color(0.20, 0.27, 0.36), GameSettings.GameMode.CITY_EXAM)]
 	for b in big.slice(1):
 		vbox.add_child(b)
 
@@ -212,14 +216,21 @@ func _build_minimal_menu() -> void:
 	row.add_theme_constant_override("separation", 12)
 	if theory_button:
 		theory_button.get_parent().remove_child(theory_button)
-		theory_button.text = "Билеты ПДД"
+		theory_button.text = tr("Билеты ПДД")
 		theory_button.custom_minimum_size = Vector2(200, 40)
 		row.add_child(theory_button)
 	var settings_btn := Button.new()
-	settings_btn.text = "Настройки и другие режимы"
+	settings_btn.text = tr("Настройки и другие режимы")
 	settings_btn.custom_minimum_size = Vector2(260, 40)
 	settings_btn.toggle_mode = true
 	row.add_child(settings_btn)
+	var english := GameSettings.language == "en"
+	var lang_btn := Button.new()
+	lang_btn.name = "LanguageButton"
+	lang_btn.text = "Русский" if english else "English"
+	lang_btn.custom_minimum_size = Vector2(110, 40)
+	lang_btn.pressed.connect(func(): _switch_language("ru" if english else "en"))
+	row.add_child(lang_btn)
 	vbox.add_child(row)
 	vbox.add_child(scroll)
 	scroll.visible = false
@@ -228,7 +239,7 @@ func _build_minimal_menu() -> void:
 		scroll.visible = on
 		for b in big:
 			b.visible = not on
-		settings_btn.text = "← Главное меню" if on else "Настройки и другие режимы"
+		settings_btn.text = tr("← Главное меню") if on else tr("Настройки и другие режимы")
 		_fit_panel()
 	)
 	_fit_panel()
@@ -271,6 +282,9 @@ func _fit_panel() -> void:
 	panel.reset_size()
 	await get_tree().process_frame
 	var h := panel.get_combined_minimum_size().y
+	# reset_size() мог сузить панель, если тексты короче (английский), — возвращаем ширину и центр
+	panel.offset_left = -w * 0.5
+	panel.offset_right = w * 0.5
 	panel.offset_top = -h * 0.5
 	panel.offset_bottom = h * 0.5
 
@@ -289,10 +303,10 @@ func _add_voice_row() -> void:
 	row.add_theme_constant_override("separation", 10)
 	_voice_option = OptionButton.new()
 	_voice_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_voice_option.add_item("Голос: выкл")
+	_voice_option.add_item(tr("Голос: выкл"))
 	_voice_ids = [""]
 	for v in AudioVoiceManager.get_voice_list():
-		_voice_option.add_item("Голос: " + str(v.get("name", "?")))
+		_voice_option.add_item(tr("Голос: ") + str(v.get("name", "?")))
 		_voice_ids.append(str(v.get("id", "")))
 	var sel := 0
 	if GameSettings.tts_enabled:
@@ -301,7 +315,7 @@ func _add_voice_row() -> void:
 	_voice_option.item_selected.connect(func(_i: int): _apply_voice_choice())
 	row.add_child(_voice_option)
 	var listen := Button.new()
-	listen.text = "Прослушать"
+	listen.text = tr("Прослушать")
 	listen.pressed.connect(func():
 		_apply_voice_choice()
 		if GameSettings.tts_enabled:
@@ -324,15 +338,26 @@ func _apply_voice_choice() -> void:
 func _on_steer_changed(val: float) -> void:
 	GameSettings.steer_sensitivity = val
 	if steer_value_label:
-		steer_value_label.text = "Чувствительность руля: %.1fx" % val
+		steer_value_label.text = tr("Чувствительность руля: %.1fx") % val
 
 func _save_profile_inputs() -> void:
 	if cadet_input and cadet_input.text.strip_edges() != "":
-		GameSettings.cadet_name = cadet_input.text.strip_edges()
+		GameSettings.cadet_name = _untranslated(cadet_input.text.strip_edges(), GameSettings.cadet_name)
 	if school_input and school_input.text.strip_edges() != "":
-		GameSettings.driving_school_name = school_input.text.strip_edges()
+		GameSettings.driving_school_name = _untranslated(school_input.text.strip_edges(), GameSettings.driving_school_name)
 
-func _on_start_pressed() -> void:
+# Имя по умолчанию показано в переводе: пока его не изменили, храним исходное
+func _untranslated(typed: String, stored: String) -> String:
+	return stored if typed == tr(stored) else typed
+
+func _switch_language(lang: String) -> void:
+	_save_options()
+	GameSettings.language = lang
+	GameSettings.save_settings()
+	GameSettings.apply_locale()
+	get_tree().reload_current_scene()
+
+func _save_options() -> void:
 	_save_profile_inputs()
 	if mode_option: GameSettings.current_mode = mode_option.get_selected_id() as GameSettings.GameMode
 	if route_option and route_option.selected >= 0 and route_option.selected < _route_ids.size():
@@ -344,7 +369,7 @@ func _on_start_pressed() -> void:
 	if traffic_option: GameSettings.traffic_density = traffic_option.get_selected_id() as GameSettings.TrafficDensity
 	if mirror_option: GameSettings.mirror_mode = mirror_option.get_selected_id() as GameSettings.MirrorMode
 	if quality_option: GameSettings.graphics_quality = quality_option.get_selected_id() as GameSettings.GraphicsQuality
-	if lang_option: GameSettings.language = "ru" if lang_option.selected == 0 else "kk"
+	if lang_option: GameSettings.language = LANGUAGES[lang_option.selected]
 	if trans_option: GameSettings.use_manual_transmission = (trans_option.selected == 1)
 	if touch_check: GameSettings.show_touch_controls = touch_check.button_pressed
 	if quiz_on_error_check: GameSettings.theory_quiz_on_violation = quiz_on_error_check.button_pressed
@@ -355,6 +380,8 @@ func _on_start_pressed() -> void:
 	_apply_voice_choice()
 	GameSettings.save_settings()
 
+func _on_start_pressed() -> void:
+	_save_options()
 	# Android: режимы кроме бесплатных открываются подпиской Google Play
 	if not Subscription.can_play(GameSettings.current_mode):
 		PaywallDialog.open(self, GameSettings.current_mode, _on_start_pressed)

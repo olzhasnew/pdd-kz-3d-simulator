@@ -11,8 +11,8 @@ func _on_body_entered(body: Node3D) -> void:
 	if telemetry and telemetry.speed_kmh > max_safe_kmh:
 		PddManager.register_violation(
 			"SPEED_BUMP_FAST",
-			"п. 10.1 / Зона школы",
-			"Проезд искусственной неровности («лежачего полицейского») у школы на высокой скорости (%d км/ч)" % int(telemetry.speed_kmh),
+			tr("п. 10.1 / Зона школы"),
+			tr("Проезд искусственной неровности («лежачего полицейского») у школы на высокой скорости (%d км/ч)") % int(telemetry.speed_kmh),
 			TrafficViolation.Severity.MINOR,
 			5.0
 		)

@@ -57,8 +57,8 @@ func _on_body_entered(body: Node3D) -> void:
 		if active_railway.is_crossing_forbidden():
 			PddManager.register_violation(
 				"RAILWAY_RED_OR_BARRIER",
-				"Раздел 15, п. 3 / п. 4 ПДД РК",
-				"Пересечение стоп-линии перед Ж/Д переездом на запрещающий красный сигнал или закрывающийся шлагбаум!",
+				tr("Раздел 15, п. 3 / п. 4 ПДД РК"),
+				tr("Пересечение стоп-линии перед Ж/Д переездом на запрещающий красный сигнал или закрывающийся шлагбаум!"),
 				TrafficViolation.Severity.CRITICAL
 			)
 		return
@@ -70,8 +70,8 @@ func _on_body_entered(body: Node3D) -> void:
 		if allowed == 0:
 			PddManager.register_violation(
 				"REGULATOR_DISOBEY",
-				"Раздел 5, п. 10 ПДД РК",
-				"Выезд за стоп-линию на запрещающий жест регулировщика (приоритет выше светофора!)",
+				tr("Раздел 5, п. 10 ПДД РК"),
+				tr("Выезд за стоп-линию на запрещающий жест регулировщика (приоритет выше светофора!)"),
 				TrafficViolation.Severity.CRITICAL
 			)
 		return
@@ -85,8 +85,8 @@ func _on_body_entered(body: Node3D) -> void:
 		if current_light == LightState.RED or (current_light == LightState.YELLOW and not yellow_ok):
 			PddManager.register_violation(
 				"RED_LIGHT",
-				"Раздел 5, п. 2 / п. 5 ПДД РК",
-				"Проезд на запрещающий сигнал светофора / пересечение стоп-линии",
+				tr("Раздел 5, п. 2 / п. 5 ПДД РК"),
+				tr("Проезд на запрещающий сигнал светофора / пересечение стоп-линии"),
 				TrafficViolation.Severity.CRITICAL
 			)
 	elif control_type == ControlType.STOP_SIGN:
@@ -104,8 +104,8 @@ func _on_body_exited(body: Node3D) -> void:
 		if moving_on and _car_stopped_timer < 0.35:
 			PddManager.register_violation(
 				"STOP_SIGN_IGNORED",
-				"Знак 2.5 ПДД РК",
-				"Проезд знака «STOP» без обязательной полной остановки перед стоп-линией",
+				tr("Знак 2.5 ПДД РК"),
+				tr("Проезд знака «STOP» без обязательной полной остановки перед стоп-линией"),
 				TrafficViolation.Severity.CRITICAL
 			)
 	_car_inside = null

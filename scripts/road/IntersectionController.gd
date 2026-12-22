@@ -36,8 +36,8 @@ func _physics_process(delta: float) -> void:
 			_waffle_stopped_timer = 0.0
 			PddManager.register_violation(
 				"WAFFLE_BOX_BLOCK",
-				"п. 13.2 ПДД РК",
-				"Выезд и остановка на перекрестке с «вафельной» разметкой (1.26) при заторе",
+				tr("п. 13.2 ПДД РК"),
+				tr("Выезд и остановка на перекрестке с «вафельной» разметкой (1.26) при заторе"),
 				TrafficViolation.Severity.MODERATE,
 				8.0
 			)
@@ -76,33 +76,33 @@ func _on_body_exited(body: Node3D) -> void:
 		if (_regulator_allowed_at_entry & int(actual_turn)) == 0:
 			PddManager.register_violation(
 				"REGULATOR_WRONG_DIRECTION",
-				"Раздел 5, п. 10 ПДД РК",
-				"Выполнен маневр в направлении, запрещенном текущим жестом регулировщика",
+				tr("Раздел 5, п. 10 ПДД РК"),
+				tr("Выполнен маневр в направлении, запрещенном текущим жестом регулировщика"),
 				TrafficViolation.Severity.CRITICAL
 			)
 		elif GameSettings.current_mode == GameSettings.GameMode.REGULATOR_DRILL:
-			ProgressManager.complete_special_exercise("REGULATOR_PASS", "Проезд под регулировщика (5.10)")
+			ProgressManager.complete_special_exercise("REGULATOR_PASS", tr("Проезд под регулировщика (5.10)"))
 
 	if priority_mode != PriorityMode.ROUNDABOUT_ENTRY and not _entry_lane.is_turn_allowed(actual_turn):
 		PddManager.register_violation(
 			"WRONG_TURN_LANE",
-			"п. 8.5 ПДД РК",
-			"Поворот или разворот не из крайнего положения / нарушение разметки",
+			tr("п. 8.5 ПДД РК"),
+			tr("Поворот или разворот не из крайнего положения / нарушение разметки"),
 			TrafficViolation.Severity.MODERATE
 		)
 
 	if actual_turn == LanePath.TurnDirection.RIGHT and not (_had_right_blinker or telemetry.right_blinker):
 		PddManager.register_violation(
 			"NO_RIGHT_BLINKER",
-			"п. 8.1 ПДД РК",
-			"Не включен правый указатель поворота перед маневром",
+			tr("п. 8.1 ПДД РК"),
+			tr("Не включен правый указатель поворота перед маневром"),
 			TrafficViolation.Severity.MINOR
 		)
 	elif (actual_turn == LanePath.TurnDirection.LEFT or actual_turn == LanePath.TurnDirection.U_TURN) 		and not (_had_left_blinker or telemetry.left_blinker):
 		PddManager.register_violation(
 			"NO_LEFT_BLINKER",
-			"п. 8.1 ПДД РК",
-			"Не включен левый указатель поворота перед маневром",
+			tr("п. 8.1 ПДД РК"),
+			tr("Не включен левый указатель поворота перед маневром"),
 			TrafficViolation.Severity.MINOR
 		)
 
@@ -114,8 +114,8 @@ func _on_body_exited(body: Node3D) -> void:
 			if GameSettings.current_mode != GameSettings.GameMode.FREE_DRIVE:
 				PddManager.register_violation(
 					"MISSED_INSTRUCTION",
-					"Регламент СпецЦОНа",
-					"Невыполнение указания экзаменатора на перекрестке",
+					tr("Регламент СпецЦОНа"),
+					tr("Невыполнение указания экзаменатора на перекрестке"),
 					TrafficViolation.Severity.MODERATE
 				)
 		else:
@@ -148,8 +148,8 @@ func _check_right_of_way(player_body: Node3D, telemetry: CarTelemetry) -> void:
 		if priority_mode == PriorityMode.ROUNDABOUT_ENTRY and on_circle and not telemetry.is_stopped and telemetry.speed_kmh > 8.0:
 			PddManager.register_violation(
 				"ROUNDABOUT_YIELD",
-				"п. 13.11-1 ПДД РК",
-				"Не уступил дорогу ТС, движущемуся по перекрестку с круговым движением",
+				tr("п. 13.11-1 ПДД РК"),
+				tr("Не уступил дорогу ТС, движущемуся по перекрестку с круговым движением"),
 				TrafficViolation.Severity.CRITICAL
 			)
 			break
@@ -162,16 +162,16 @@ func _check_right_of_way(player_body: Node3D, telemetry: CarTelemetry) -> void:
 			if priority_mode == PriorityMode.GIVE_WAY:
 				PddManager.register_violation(
 					"FAILED_GIVE_WAY",
-					"п. 13.10 ПДД РК",
-					"Не уступил дорогу ТС на главной дороге",
+					tr("п. 13.10 ПДД РК"),
+					tr("Не уступил дорогу ТС на главной дороге"),
 					TrafficViolation.Severity.CRITICAL
 				)
 				break
 			elif priority_mode == PriorityMode.EQUAL_ROADS and is_on_right:
 				PddManager.register_violation(
 					"RIGHT_HAND_RULE",
-					"п. 13.12 ПДД РК",
-					"Не уступил дорогу ТС справа («помеха справа»)",
+					tr("п. 13.12 ПДД РК"),
+					tr("Не уступил дорогу ТС справа («помеха справа»)"),
 					TrafficViolation.Severity.CRITICAL
 				)
 				break

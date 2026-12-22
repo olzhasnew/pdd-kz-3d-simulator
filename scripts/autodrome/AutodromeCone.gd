@@ -19,8 +19,8 @@ func _on_body_entered(body: Node3D) -> void:
 		_hit_cooldown = 3.5
 		PddManager.register_violation(
 			"AUTODROME_CONE_HIT",
-			"Регламент СпецЦОНа (Автодром)",
-			"Наезд на ограничительный конус / пересечение линии разметки упражнения",
+			tr("Регламент СпецЦОНа (Автодром)"),
+			tr("Наезд на ограничительный конус / пересечение линии разметки упражнения"),
 			TrafficViolation.Severity.MODERATE,
 			3.0
 		)

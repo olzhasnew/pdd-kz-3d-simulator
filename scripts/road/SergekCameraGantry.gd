@@ -46,8 +46,8 @@ func _on_vehicle_passed(body: Node3D) -> void:
 		caught = true
 		PddManager.register_violation(
 			FineCalculatorKZ.speeding_code("SERGEK_SPEEDING", car.telemetry.speed_kmh - speed_limit_kmh),
-			"п. 10.2 ПДД РК (Камера «Сергек»)",
-			"%s: превышение скорости %d км/ч при лимите %d км/ч" % [gantry_title, int(car.telemetry.speed_kmh), int(speed_limit_kmh)],
+			tr("п. 10.2 ПДД РК (Камера «Сергек»)"),
+			tr("%s: превышение скорости %d км/ч при лимите %d км/ч") % [tr(gantry_title), int(car.telemetry.speed_kmh), int(speed_limit_kmh)],
 			TrafficViolation.Severity.MODERATE,
 			6.0
 		)
@@ -57,8 +57,8 @@ func _on_vehicle_passed(body: Node3D) -> void:
 		caught = true
 		PddManager.register_violation(
 			"SERGEK_BUS_LANE",
-			"п. 18.2 ПДД РК (Камера «Сергек»)",
-			"%s: фиксация движения по выделенной полосе Bus Lane" % gantry_title,
+			tr("п. 18.2 ПДД РК (Камера «Сергек»)"),
+			tr("%s: фиксация движения по выделенной полосе Bus Lane") % tr(gantry_title),
 			TrafficViolation.Severity.MODERATE,
 			6.0
 		)
@@ -68,8 +68,8 @@ func _on_vehicle_passed(body: Node3D) -> void:
 		caught = true
 		PddManager.register_violation(
 			"NO_SEATBELT",
-			"Раздел 2, п. 2.1.2 ПДД РК (Камера «Сергек»)",
-			"%s: зафиксировано движение с непристегнутым ремнем безопасности [B]" % gantry_title,
+			tr("Раздел 2, п. 2.1.2 ПДД РК (Камера «Сергек»)"),
+			tr("%s: зафиксировано движение с непристегнутым ремнем безопасности [B]") % tr(gantry_title),
 			TrafficViolation.Severity.MINOR,
 			8.0
 		)

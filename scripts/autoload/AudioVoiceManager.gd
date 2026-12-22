@@ -37,7 +37,7 @@ func play_instructor_phrase(clip_id: String, text_ru: String, text_kk: String) -
 					_voice_player.play()
 					return
 
-	var target_text := text_ru if GameSettings.language == "ru" else text_kk
+	var target_text := text_kk if GameSettings.language == "kk" else tr(text_ru)
 	_speak(target_text)
 
 # v8.1: подбираем самый естественный голос системы вместо первого попавшегося,
@@ -50,11 +50,11 @@ func _speak(text: String) -> void:
 	DisplayServer.tts_speak(text, voice_id, 70, 1.0, 0.95)
 
 func get_voice_list() -> Array[Dictionary]:
-	var lang_code := "ru" if GameSettings.language == "ru" else "kk"
+	var lang_code := GameSettings.language
 	var result: Array[Dictionary] = []
 	for v in DisplayServer.tts_get_voices():
 		var lang := str(v.get("language", "")).to_lower()
-		if lang.begins_with(lang_code) or lang.begins_with("ru"):
+		if lang.begins_with(lang_code) or (lang_code == "kk" and lang.begins_with("ru")):
 			result.append(v)
 	result.sort_custom(func(a, b): return _voice_score(a) > _voice_score(b))
 	return result
@@ -80,7 +80,7 @@ func pick_voice_id() -> String:
 	return str(voices[0].get("id", ""))
 
 func preview_voice() -> void:
-	_speak("Здравствуйте! Я ваш инструктор. Пристегните ремень и включите ближний свет." if GameSettings.language == "ru" else "Сәлеметсіз бе! Мен сіздің нұсқаушыңызбын.")
+	_speak("Сәлеметсіз бе! Мен сіздің нұсқаушыңызбын." if GameSettings.language == "kk" else tr("Здравствуйте! Я ваш инструктор. Пристегните ремень и включите ближний свет."))
 
 func play_blinker_click(high_tone: bool) -> void:
 	if not GameSettings.sfx_enabled or not _sfx_playback:

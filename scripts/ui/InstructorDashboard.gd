@@ -29,17 +29,17 @@ func _populate_sessions() -> void:
 	sessions_list.clear()
 
 	if ProgressManager.history.is_empty():
-		details_label.text = "Заездов пока нет. Проведите первый экзамен в городе или на автодроме, чтобы сформировать B2B-протокол курсанта."
+		details_label.text = tr("Заездов пока нет. Проведите первый экзамен в городе или на автодроме, чтобы сформировать B2B-протокол курсанта.")
 		export_csv_btn.disabled = true
 		export_pdf_btn.disabled = true
 		return
 
 	for i in range(ProgressManager.history.size()):
 		var rec: Dictionary = ProgressManager.history[i]
-		var badge := "[СДАН]" if rec.get("passed", false) else "[НЕ СДАН]"
-		var line := "%s | %s — %s (%d б.)" % [
+		var badge := tr("[СДАН]") if rec.get("passed", false) else tr("[НЕ СДАН]")
+		var line := tr("%s | %s — %s (%d б.)") % [
 			rec.get("date", ""),
-			rec.get("cadet_name", "Курсант"),
+			rec.get("cadet_name", tr("Курсант")),
 			badge,
 			int(rec.get("penalty_points", 0))
 		]
@@ -53,36 +53,36 @@ func _on_session_selected(index: int) -> void:
 		return
 	_selected_index = index
 	var rec: Dictionary = ProgressManager.history[index]
-	var status_str := "СДАН (ӨТТІ)" if rec.get("passed", false) else "НЕ СДАН (ӨТПЕДІ)"
+	var status_str := tr("СДАН (ӨТТІ)") if rec.get("passed", false) else tr("НЕ СДАН (ӨТПЕДІ)")
 	var violations: Array = rec.get("violations", [])
 	var fine_sum := FineCalculatorKZ.sum_violations_kzt(violations)
 
 	var lines: PackedStringArray = [
-		"Автошкола: %s" % rec.get("school_name", ""),
-		"Курсант: %s" % rec.get("cadet_name", ""),
-		"Дата: %s | Этап: %s" % [rec.get("date", ""), rec.get("mode", "")],
-		"Автомобиль: %s | Погода: %s" % [rec.get("car_model", ""), rec.get("weather", "")],
-		"Результат: %s | Штрафные баллы: %d / 100 | Время: %d сек" % [
+		tr("Автошкола: %s") % rec.get("school_name", ""),
+		tr("Курсант: %s") % rec.get("cadet_name", ""),
+		tr("Дата: %s | Этап: %s") % [rec.get("date", ""), rec.get("mode", "")],
+		tr("Автомобиль: %s | Погода: %s") % [rec.get("car_model", ""), rec.get("weather", "")],
+		tr("Результат: %s | Штрафные баллы: %d / 100 | Время: %d сек") % [
 			status_str,
 			int(rec.get("penalty_points", 0)),
 			int(rec.get("duration_sec", 0))
 		],
-		"Итого штрафов КоАП РК: %d МРП = %s (со скидкой 50%% за 7 сут.: %s)" % [
+		tr("Итого штрафов КоАП РК: %d МРП = %s (со скидкой 50%% за 7 сут.: %s)") % [
 			int(fine_sum["mrp"]),
 			FineCalculatorKZ.format_kzt(int(fine_sum["kzt"])),
 			FineCalculatorKZ.format_kzt(int(fine_sum["kzt_50"]))
 		],
 		"",
-		"Зафиксированные нарушения (маркеры на карте справа):"
+		tr("Зафиксированные нарушения (маркеры на карте справа):")
 	]
 
 	if violations.is_empty():
-		lines.append("• Нарушений ПДД РК не зафиксировано.")
+		lines.append(tr("• Нарушений ПДД РК не зафиксировано."))
 	else:
 		for i in range(violations.size()):
 			var v: Dictionary = violations[i]
 			var kzt_str := FineCalculatorKZ.format_kzt(int(v.get("fine_kzt", FineCalculatorKZ.get_fine_info(str(v.get("code", "")))["kzt"])))
-			lines.append("%d. [%d сек] %s — %s (+%d б., %s) [X:%.0f, Z:%.0f]" % [
+			lines.append(tr("%d. [%d сек] %s — %s (+%d б., %s) [X:%.0f, Z:%.0f]") % [
 				i + 1,
 				int(v.get("elapsed_sec", 0)),
 				v.get("article", ""),
@@ -102,7 +102,7 @@ func _on_export_csv() -> void:
 		return
 	var path := ProgressManager.export_record_to_csv(ProgressManager.history[_selected_index])
 	if path != "":
-		status_label.text = "CSV для Excel/1С сохранен: " + path
+		status_label.text = tr("CSV для Excel/1С сохранен: ") + path
 		OS.shell_open(path)
 
 func _on_export_pdf() -> void:
@@ -110,5 +110,5 @@ func _on_export_pdf() -> void:
 		return
 	var path := ProgressManager.export_record_to_printable_html(ProgressManager.history[_selected_index])
 	if path != "":
-		status_label.text = "Экзаменационный лист открыт в браузере (Печать -> Сохранить как PDF): " + path
+		status_label.text = tr("Экзаменационный лист открыт в браузере (Печать -> Сохранить как PDF): ") + path
 		OS.shell_open(path)

@@ -4,6 +4,7 @@ extends SceneTree
 #   xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --rendering-method gl_compatibility \
 #     --resolution 1920x1080 --script res://tests/store_screenshots.gd
 # Output folder can be overridden with the STORE_SHOTS_DIR environment variable.
+# STORE_SHOTS_LANG=en renders the English version (default: ru).
 
 const SETTLE_FRAMES := 150
 
@@ -31,7 +32,6 @@ func _initialize() -> void:
 	if out_dir == "":
 		out_dir = ProjectSettings.globalize_path("res://store/google-play/screenshots")
 	DirAccess.make_dir_recursive_absolute(out_dir)
-	_next()
 
 func _next() -> void:
 	if current:
@@ -77,6 +77,13 @@ func _setup_camera(s: Dictionary) -> void:
 func _process(_d: float) -> bool:
 	if idx >= shots.size():
 		return true
+	if idx < 0:
+		# Here and not in _initialize(): autoloads load the saved language in their _ready()
+		var gs := root.get_node("GameSettings")
+		gs.language = "en" if OS.get_environment("STORE_SHOTS_LANG") == "en" else "ru"
+		gs.apply_locale()
+		_next()
+		return false
 	frames += 1
 	var s: Dictionary = shots[idx]
 	if frames == 5 and current is Node3D:

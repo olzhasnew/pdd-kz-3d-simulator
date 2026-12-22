@@ -68,11 +68,11 @@ func price_text() -> String:
 ## Открыть окно оплаты Google Play (покупка или продление ещё на месяц).
 func buy() -> void:
 	if not billing_enabled or _client == null:
-		status_message.emit("Покупка недоступна: нужен Google Play на этом устройстве.")
+		status_message.emit(tr("Покупка недоступна: нужен Google Play на этом устройстве."))
 		return
 	if not _client.is_ready():
 		_client.start_connection()
-		status_message.emit("Подключаемся к Google Play… Попробуйте ещё раз через пару секунд.")
+		status_message.emit(tr("Подключаемся к Google Play… Попробуйте ещё раз через пару секунд."))
 		return
 	var r: Dictionary = _client.purchase_subscription(PRODUCT_ID, BASE_PLAN_ID)
 	var code := int(r.get("response_code", 0))
@@ -83,7 +83,7 @@ func buy() -> void:
 ## Проверить покупки заново (кнопка «Восстановить покупку»).
 func restore() -> void:
 	if billing_enabled and _client and _client.is_ready():
-		status_message.emit("Проверяем покупку…")
+		status_message.emit(tr("Проверяем покупку…"))
 		_client.query_purchases(PRODUCT_TYPE_SUBS)
 	elif billing_enabled and _client:
 		_client.start_connection()
@@ -148,13 +148,13 @@ func _apply_purchases(purchases: Array, authoritative: bool) -> void:
 			pending = true
 	if active:
 		_set_access(true)
-		status_message.emit("Доступ открыт. Спасибо!")
+		status_message.emit(tr("Доступ открыт. Спасибо!"))
 	elif authoritative:
 		_set_access(false)
 		if pending:
-			status_message.emit("Оплата ожидает подтверждения. Доступ откроется после неё.")
+			status_message.emit(tr("Оплата ожидает подтверждения. Доступ откроется после неё."))
 	elif pending:
-		status_message.emit("Оплата ожидает подтверждения. Доступ откроется после неё.")
+		status_message.emit(tr("Оплата ожидает подтверждения. Доступ откроется после неё."))
 
 
 func _set_access(value: bool) -> void:
@@ -192,7 +192,7 @@ static func _arr(v) -> Array:
 
 func _error_text(code: int) -> String:
 	match code:
-		2, 12, -1, -3: return "Нет связи с Google Play. Проверьте интернет и попробуйте снова."
-		3: return "Оплата через Google Play недоступна на этом устройстве или аккаунте."
-		4: return "Подписка пока недоступна в магазине. Попробуйте позже."
-		_: return "Не удалось выполнить покупку (код %d). Попробуйте позже." % code
+		2, 12, -1, -3: return tr("Нет связи с Google Play. Проверьте интернет и попробуйте снова.")
+		3: return tr("Оплата через Google Play недоступна на этом устройстве или аккаунте.")
+		4: return tr("Подписка пока недоступна в магазине. Попробуйте позже.")
+		_: return tr("Не удалось выполнить покупку (код %d). Попробуйте позже.") % code

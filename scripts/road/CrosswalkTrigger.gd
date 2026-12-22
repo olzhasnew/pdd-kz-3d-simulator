@@ -33,8 +33,8 @@ func _on_body_entered(body: Node3D) -> void:
 			if p is PedestrianWalker and p.is_blind:
 				PddManager.register_violation(
 					"BLIND_PEDESTRIAN_YIELD",
-					"п. 14.5 ПДД РК",
-					"Не уступил дорогу слепому пешеходу, подающему сигнал белой тростью",
+					tr("п. 14.5 ПДД РК"),
+					tr("Не уступил дорогу слепому пешеходу, подающему сигнал белой тростью"),
 					TrafficViolation.Severity.CRITICAL
 				)
 				return
@@ -42,8 +42,8 @@ func _on_body_entered(body: Node3D) -> void:
 		if not is_regulated_by_traffic_light or pedestrian_light_is_green:
 			PddManager.register_violation(
 				"PEDESTRIAN_YIELD",
-				"п. 14.1 ПДД РК",
-				"Непредоставление преимущества пешеходу на пешеходном переходе",
+				tr("п. 14.1 ПДД РК"),
+				tr("Непредоставление преимущества пешеходу на пешеходном переходе"),
 				TrafficViolation.Severity.CRITICAL
 			)
 

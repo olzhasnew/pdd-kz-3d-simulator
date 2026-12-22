@@ -28,10 +28,10 @@ func _draw() -> void:
 	draw_rect(Rect2(center.x + 210.0 * scale_factor - 26, center.y - 45, 52, 90), Color(0.22, 0.42, 0.65, 0.85))
 
 	var lbl_col := Color(0.78, 0.88, 0.96)
-	draw_string(font, Vector2(center.x - 28, center.y - step - 12), "ул. Гоголя", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lbl_col)
-	draw_string(font, Vector2(center.x - 24, center.y - 12), "пр. Абая", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lbl_col)
-	draw_string(font, Vector2(center.x - 32, center.y + step + 20), "ул. Сатпаева", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lbl_col)
-	draw_string(font, Vector2(center.x + 210.0 * scale_factor - 24, center.y + 58), "Автодром", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lbl_col)
+	draw_string(font, Vector2(center.x - 28, center.y - step - 12), tr("ул. Гоголя"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lbl_col)
+	draw_string(font, Vector2(center.x - 24, center.y - 12), tr("пр. Абая"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lbl_col)
+	draw_string(font, Vector2(center.x - 32, center.y + step + 20), tr("ул. Сатпаева"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lbl_col)
+	draw_string(font, Vector2(center.x + 210.0 * scale_factor - 24, center.y + 58), tr("Автодром"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lbl_col)
 
 	for i in range(selected_violations.size()):
 		var v: Dictionary = selected_violations[i]

@@ -77,8 +77,8 @@ func _on_violation_entry_added(entry: Dictionary) -> void:
 	if _ring_buffer.is_empty():
 		_record_snapshot()
 	var clip := {
-		"article": entry.get("article", "ПДД РК"),
-		"description": entry.get("description", "Нарушение"),
+		"article": entry.get("article", tr("ПДД РК")),
+		"description": entry.get("description", tr("Нарушение")),
 		"points": int(entry.get("points", 0)),
 		"elapsed_sec": int(entry.get("elapsed_sec", 0)),
 		"violation_pos": car.global_position if car else Vector3.ZERO,
@@ -151,9 +151,9 @@ func cycle_replay_camera() -> String:
 	if is_playing_replay and current_clip_index < clips.size():
 		_apply_replay_frame(clips[current_clip_index], _playback_time)
 	match replay_camera_angle:
-		1: return "Вид сзади"
-		2: return "Вид из 3D-салона"
-		_: return "Камера «Сергек»"
+		1: return tr("Вид сзади")
+		2: return tr("Вид из 3D-салона")
+		_: return tr("Камера «Сергек»")
 
 func seek_normalized(t01: float) -> void:
 	if not is_playing_replay or clips.is_empty():

@@ -34,8 +34,8 @@ func _on_body_exited(body: Node3D) -> void:
 			if not _stopped_on_slope:
 				PddManager.register_violation(
 					"ESTAKADA_NO_STOP",
-					"Регламент СпецЦОНа (%s)" % exercise_name,
-					"Не выполнена обязательная остановка на подъеме (%s)" % exercise_name,
+					tr("Регламент СпецЦОНа (%s)") % tr(exercise_name),
+					tr("Не выполнена обязательная остановка на подъеме (%s)") % tr(exercise_name),
 					TrafficViolation.Severity.MODERATE
 				)
 			else:

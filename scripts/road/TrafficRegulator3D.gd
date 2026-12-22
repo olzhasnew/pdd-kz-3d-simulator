@@ -107,20 +107,20 @@ func get_human_hint_for_approach(approach_forward: Vector3) -> String:
 	var gesture_txt := ""
 	match current_gesture:
 		Gesture.HAND_UP:
-			return "👮 РЕГУЛИРОВЩИК (п. 5.10 ПДД РК): Жезл поднят ВВЕРХ — ВСЕМ СТОЯТЬ! (Смена фазы)"
+			return tr("👮 РЕГУЛИРОВЩИК (п. 5.10 ПДД РК): Жезл поднят ВВЕРХ — ВСЕМ СТОЯТЬ! (Смена фазы)")
 		Gesture.ARMS_SIDE:
-			gesture_txt = "Руки в стороны"
+			gesture_txt = tr("Руки в стороны")
 		Gesture.RIGHT_ARM_FORWARD:
-			gesture_txt = "Правая рука вперед"
+			gesture_txt = tr("Правая рука вперед")
 
 	if allowed == 0:
-		return "👮 РЕГУЛИРОВЩИК (%s): Грудь/Спина/Правый бок — ДВИЖЕНИЕ ЗАПРЕЩЕНО (Стойте у стоп-линии!)" % gesture_txt
+		return tr("👮 РЕГУЛИРОВЩИК (%s): Грудь/Спина/Правый бок — ДВИЖЕНИЕ ЗАПРЕЩЕНО (Стойте у стоп-линии!)") % gesture_txt
 	elif allowed == LanePath.TurnDirection.RIGHT:
-		return "👮 РЕГУЛИРОВЩИК (%s → Грудь): Разрешен ТОЛЬКО поворот НАПРАВО!" % gesture_txt
+		return tr("👮 РЕГУЛИРОВЩИК (%s → Грудь): Разрешен ТОЛЬКО поворот НАПРАВО!") % gesture_txt
 	elif (allowed & LanePath.TurnDirection.LEFT) != 0:
-		return "👮 РЕГУЛИРОВЩИК (%s → Левый бок): Разрешено ВО ВСЕХ НАПРАВЛЕНИЯХ (с соблюдением ряда)!" % gesture_txt
+		return tr("👮 РЕГУЛИРОВЩИК (%s → Левый бок): Разрешено ВО ВСЕХ НАПРАВЛЕНИЯХ (с соблюдением ряда)!") % gesture_txt
 	else:
-		return "👮 РЕГУЛИРОВЩИК (%s → Бок): Разрешено ПРЯМО и НАПРАВО (налево нельзя)!" % gesture_txt
+		return tr("👮 РЕГУЛИРОВЩИК (%s → Бок): Разрешено ПРЯМО и НАПРАВО (налево нельзя)!") % gesture_txt
 
 func _animate_officer(delta: float) -> void:
 	if not _body_pivot:

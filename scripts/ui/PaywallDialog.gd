@@ -46,7 +46,7 @@ func _ready() -> void:
 	card.add_child(box)
 
 	var title := Label.new()
-	title.text = "Полный доступ на 1 месяц"
+	title.text = tr("Полный доступ на 1 месяц")
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color(0.96, 0.78, 0.17))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -56,10 +56,10 @@ func _ready() -> void:
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.custom_minimum_size = Vector2(500, 0)
 	body.add_theme_font_size_override("font_size", 18)
-	body.text = "Этот режим открывается по подписке.\n\n" \
-		+ "• Экзамен в городе Алматы\n• Обучение с нуля\n• Свободная езда и подъём на Достык\n• Парковка, регулировщик, железнодорожный переезд\n\n" \
-		+ "Автодром остаётся бесплатным.\n" \
-		+ "Подписка без автопродления: через месяц доступ закончится, и его можно продлить здесь же."
+	body.text = tr("Этот режим открывается по подписке.\n\n") \
+		+ tr("• Экзамен в городе Алматы\n• Обучение с нуля\n• Свободная езда и подъём на Достык\n• Парковка, регулировщик, железнодорожный переезд\n\n") \
+		+ tr("Автодром остаётся бесплатным.\n") \
+		+ tr("Подписка без автопродления: через месяц доступ закончится, и его можно продлить здесь же.")
 	box.add_child(body)
 
 	_buy_btn = Button.new()
@@ -81,11 +81,11 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
 	var restore := Button.new()
-	restore.text = "Восстановить покупку"
+	restore.text = tr("Восстановить покупку")
 	restore.pressed.connect(func(): Subscription.restore())
 	row.add_child(restore)
 	var later := Button.new()
-	later.text = "Позже"
+	later.text = tr("Позже")
 	later.pressed.connect(queue_free)
 	row.add_child(later)
 
@@ -107,7 +107,7 @@ func _process(_d: float) -> void:
 
 func _refresh_price() -> void:
 	if _buy_btn:
-		_buy_btn.text = "Купить месяц — %s" % Subscription.price_text()
+		_buy_btn.text = tr("Купить месяц — %s") % Subscription.price_text()
 
 
 func _on_status(text: String) -> void:

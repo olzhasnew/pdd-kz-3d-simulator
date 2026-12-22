@@ -225,8 +225,8 @@ func _update_emergency_siren(delta: float) -> void:
 				if same_lane:
 					PddManager.register_violation(
 						"EMERGENCY_YIELD",
-						"п. 3.2 ПДД РК",
-						"Не уступил дорогу спецтранспорту (%s) с включенными проблесковыми маячками и сиреной" % vehicle_type_name,
+						tr("п. 3.2 ПДД РК"),
+						tr("Не уступил дорогу спецтранспорту (%s) с включенными проблесковыми маячками и сиреной") % tr(vehicle_type_name),
 						TrafficViolation.Severity.MODERATE,
 						8.0
 					)

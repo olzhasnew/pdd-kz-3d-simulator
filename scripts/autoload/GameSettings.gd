@@ -67,7 +67,7 @@ var time_of_day: TimeOfDay = TimeOfDay.DAY
 var selected_car_model: CarModel = CarModel.MODERN_EV
 var graphics_quality: GraphicsQuality = GraphicsQuality.MEDIUM
 
-var language: String = "ru"
+var language: String = "ru" # ru | kk (голос инструктора на казахском, экран на русском) | en
 var use_manual_transmission: bool = false
 var tts_enabled: bool = false # голос инструктора; по умолчанию выключен — текст всегда на экране
 var tts_voice_id: String = "" # выбранный голос Windows/Android (пусто — подобрать лучший)
@@ -98,7 +98,18 @@ func _ready() -> void:
 	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
 		show_touch_controls = true
 		graphics_quality = GraphicsQuality.LOW
+	language = _default_language()
 	load_settings()
+	TranslationServer.add_translation(EnglishStrings.build())
+	apply_locale()
+
+# Первый запуск: русский там, где его обычно понимают, иначе английский. Дальше — выбор из меню.
+func _default_language() -> String:
+	return "ru" if OS.get_locale_language() in ["ru", "kk", "ky", "uz", "be", "tg", "tk"] else "en"
+
+# Тексты в коде и сценах — русские, они же ключи перевода (scripts/i18n/EnglishStrings.gd)
+func apply_locale() -> void:
+	TranslationServer.set_locale("en" if language == "en" else "ru")
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -174,36 +185,36 @@ func get_road_friction_slip() -> float:
 
 func get_time_display_name() -> String:
 	match time_of_day:
-		TimeOfDay.MORNING: return "Утро"
-		TimeOfDay.DUSK: return "Сумерки"
-		TimeOfDay.NIGHT: return "Ночь"
-		_: return "День"
+		TimeOfDay.MORNING: return tr("Утро")
+		TimeOfDay.DUSK: return tr("Сумерки")
+		TimeOfDay.NIGHT: return tr("Ночь")
+		_: return tr("День")
 
 func get_season_display_name() -> String:
 	match season_mode:
-		SeasonMode.SPRING: return "Весна"
-		SeasonMode.AUTUMN: return "Осень"
-		SeasonMode.WINTER: return "Зима"
-		_: return "Лето"
+		SeasonMode.SPRING: return tr("Весна")
+		SeasonMode.AUTUMN: return tr("Осень")
+		SeasonMode.WINTER: return tr("Зима")
+		_: return tr("Лето")
 
 func get_car_display_name() -> String:
 	match selected_car_model:
 		CarModel.HYUNDAI_ACCENT:
-			return "Hyundai Accent (Автошкола)"
+			return tr("Hyundai Accent (Автошкола)")
 		CarModel.TOYOTA_CAMRY:
-			return "Toyota Camry 70 (Город)"
+			return tr("Toyota Camry 70 (Город)")
 		CarModel.MODERN_EV:
-			return "Электромобиль (реалистичная модель)"
+			return tr("Электромобиль (реалистичная модель)")
 		_:
-			return "Chevrolet Cobalt (СпецЦОН РК)"
+			return tr("Chevrolet Cobalt (СпецЦОН РК)")
 
 func get_mirror_mode_name(m: MirrorMode) -> String:
 	match m:
-		MirrorMode.AUTO_SMART: return "АВТО (Умное)"
-		MirrorMode.REAR_CENTER: return "Заднее (Салон)"
-		MirrorMode.RIGHT_CURB: return "Правый бордюр"
-		MirrorMode.LEFT_SIDE: return "Левое боковое"
-		_: return "Выкл"
+		MirrorMode.AUTO_SMART: return tr("АВТО (Умное)")
+		MirrorMode.REAR_CENTER: return tr("Заднее (Салон)")
+		MirrorMode.RIGHT_CURB: return tr("Правый бордюр")
+		MirrorMode.LEFT_SIDE: return tr("Левое боковое")
+		_: return tr("Выкл")
 
 func speak_instruction(text_ru: String, text_kk: String, clip_id: String = "") -> void:
 	if AudioVoiceManager:
