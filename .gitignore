@@ -23,3 +23,6 @@ android/build/
 Thumbs.db
 *.tmp
 *.bak
+
+# Google Play Billing plugin binaries are built in CI (see .github/workflows/build.yml)
+addons/GodotGooglePlayBilling/bin/

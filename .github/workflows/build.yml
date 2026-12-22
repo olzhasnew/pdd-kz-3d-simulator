@@ -61,6 +61,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-godot-android
       - uses: ./.github/actions/setup-godot
+      - uses: ./.github/actions/build-billing-plugin
 
       - name: Release keystore (optional)
         env:
@@ -95,6 +96,9 @@ jobs:
           BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$ANDROID_OUT")"
           echo "$BADGING" | grep -E "^(package|minSdkVersion|sdkVersion|targetSdkVersion)"
           echo "$BADGING" | grep -q "targetSdkVersion:'36'"
+          # Google Play Billing plugin must be inside the APK (paid modes)
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump permissions "$ANDROID_OUT" | grep -E "BILLING|INTERNET"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump permissions "$ANDROID_OUT" | grep -q "com.android.vending.BILLING"
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
@@ -131,6 +135,8 @@ jobs:
       - uses: ./.github/actions/setup-godot-android
         if: steps.check.outputs.built == 'true'
       - uses: ./.github/actions/setup-godot
+        if: steps.check.outputs.built == 'true'
+      - uses: ./.github/actions/build-billing-plugin
         if: steps.check.outputs.built == 'true'
 
       - name: Export signed release AAB

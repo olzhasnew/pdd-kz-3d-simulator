@@ -1,0 +1,47 @@
+name: Build Google Play Billing plugin
+description: >-
+  Builds the official GodotGooglePlayBilling Android plugin (AARs) against the Godot
+  version of this project and puts them into addons/GodotGooglePlayBilling/bin.
+  Needs JDK 17 and the Android SDK (run setup-godot-android first).
+inputs:
+  plugin_ref:
+    description: Tag of godot-sdk-integrations/godot-google-play-billing
+    default: "3.3.0"
+runs:
+  using: composite
+  steps:
+    - name: Cache plugin AARs
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: addons/GodotGooglePlayBilling/bin
+        key: billing-plugin-${{ inputs.plugin_ref }}-godot-${{ env.GODOT_VERSION }}-${{ hashFiles('.github/actions/build-billing-plugin/action.yml') }}
+
+    - name: Checkout plugin source
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/checkout@v4
+      with:
+        repository: godot-sdk-integrations/godot-google-play-billing
+        ref: ${{ inputs.plugin_ref }}
+        path: _billing_plugin
+
+    - name: Build plugin AARs
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        cd _billing_plugin
+        # Compile against the same Godot library version the game runs on (4.3), not the plugin's default
+        sed -i -E 's/org\.godotengine:godot:[0-9.]+stable/org.godotengine:godot:'"${GODOT_VERSION}"'.0.stable/' godot-google-play-billing/build.gradle.kts
+        grep -n 'org.godotengine:godot' godot-google-play-billing/build.gradle.kts
+        chmod +x gradlew
+        ./gradlew --no-daemon :godot-google-play-billing:assemble
+        mkdir -p "$GITHUB_WORKSPACE/addons/GodotGooglePlayBilling/bin"
+        cp -r addons/GodotGooglePlayBilling/bin/. "$GITHUB_WORKSPACE/addons/GodotGooglePlayBilling/bin/"
+
+    - name: Check plugin AARs
+      shell: bash
+      run: |
+        ls -la addons/GodotGooglePlayBilling/bin/*/
+        test -s addons/GodotGooglePlayBilling/bin/release/GodotGooglePlayBilling-release.aar
+        test -s addons/GodotGooglePlayBilling/bin/debug/GodotGooglePlayBilling-debug.aar
