@@ -82,6 +82,7 @@ func _ready() -> void:
 	PddManager.player_node = self
 	add_to_group("player_car")
 	VehicleModelFactory.apply_car_model(self, GameSettings.selected_car_model)
+	_raise_chassis_collision()
 
 	var cockpit := CockpitInteriorBuilder.new()
 	cockpit.name = "CockpitInterior3D"
@@ -121,6 +122,39 @@ func quick_retry_scenario() -> void:
 	set_spawn_transform(spawn_position, spawn_rotation_deg)
 	_reset_vehicle_state()
 	PddManager.start_exam()
+
+# v8.7.1: коробка столкновений кузова начиналась почти у земли (17 см), а бордюр — 22 см.
+# Машина «садилась днищем» на бордюр: колёса висели, задний ход почти не помогал.
+# Поднимаем низ коробки до уровня порогов — бордюр проходит под кузовом, колёса его переезжают.
+const CHASSIS_BOTTOM_Y := 0.42
+
+func _raise_chassis_collision() -> void:
+	var col := get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if col == null or not (col.shape is BoxShape3D):
+		return
+	var box := (col.shape as BoxShape3D).duplicate() as BoxShape3D
+	var top := col.position.y + box.size.y * 0.5
+	if top - CHASSIS_BOTTOM_Y < 0.4:
+		return
+	box.size.y = top - CHASSIS_BOTTOM_Y
+	col.shape = box
+	col.position.y = (top + CHASSIS_BOTTOM_Y) * 0.5
+
+# Наезд колесом на бордюр (кузов теперь его не касается)
+var _curb_wheel_cd := 0.0
+
+func _check_wheels_on_curb(delta: float) -> void:
+	_curb_wheel_cd = maxf(0.0, _curb_wheel_cd - delta)
+	if _curb_wheel_cd > 0.0 or telemetry == null or telemetry.speed_kmh < 5.0:
+		return
+	for wheel_name in ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]:
+		var w := get_node_or_null(wheel_name) as VehicleWheel3D
+		if w and w.is_in_contact():
+			var b := w.get_contact_body()
+			if b and b.is_in_group("curbs"):
+				_curb_wheel_cd = 6.0
+				_on_body_entered(b)
+				return
 
 func set_black_ice_state(active: bool, target_slip: float) -> void:
 	is_on_black_ice = active
@@ -369,6 +403,7 @@ func _physics_process(delta: float) -> void:
 			hint_text = ""
 
 	_check_out_of_bounds(delta)
+	_check_wheels_on_curb(delta)
 
 	if PddManager.is_paused_for_quiz or PddManager.is_in_replay or not PddManager.is_exam_active:
 		engine_force = 0.0
@@ -815,7 +850,7 @@ func _on_body_entered(body: Node) -> void:
 				TrafficViolation.Severity.MINOR,
 				6.0
 			)
-			show_hint("Бордюр! Сдайте назад [F] или выверните руль от бордюра", 3.0)
+			show_hint("Наезд на бордюр — держитесь дальше от края дороги", 3.0)
 		return
 	if body.is_in_group("traffic") or body.is_in_group("obstacles"):
 		PddManager.register_violation(
