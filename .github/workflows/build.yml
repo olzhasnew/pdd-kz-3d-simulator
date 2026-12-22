@@ -88,7 +88,7 @@ jobs:
           mkdir -p "$(dirname "$ANDROID_OUT")"
           MODE=--export-debug
           [ "$USE_RELEASE_SIGN" = "true" ] && MODE=--export-release
-          $GODOT_BIN --headless --install-android-build-template $MODE "$ANDROID_APK_PRESET" "$ANDROID_OUT"
+          $GODOT_BIN --headless $MODE "$ANDROID_APK_PRESET" "$ANDROID_OUT"
           test -s "$ANDROID_OUT"
 
       - name: Verify APK target SDK
@@ -154,7 +154,7 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KEYSTORE_USER"
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KEYSTORE_PASS"
           mkdir -p "$(dirname "$AAB_OUT")"
-          $GODOT_BIN --headless --install-android-build-template --export-release "$ANDROID_AAB_PRESET" "$AAB_OUT"
+          $GODOT_BIN --headless --export-release "$ANDROID_AAB_PRESET" "$AAB_OUT"
           test -s "$AAB_OUT"
 
       - name: Verify AAB signature
