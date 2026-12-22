@@ -39,8 +39,8 @@ func _validate_lane_change(old_lane: LanePath, new_lane: LanePath) -> void:
 	if new_lane.lane_type == LanePath.LaneType.ONCOMING:
 		PddManager.register_violation(
 			"ONCOMING_LANE",
-			"п. 9.2 ПДД РК",
-			"Выезд на полосу встречного движения",
+			tr("п. 9.2 ПДД РК"),
+			tr("Выезд на полосу встречного движения"),
 			TrafficViolation.Severity.CRITICAL
 		)
 		return
@@ -48,16 +48,16 @@ func _validate_lane_change(old_lane: LanePath, new_lane: LanePath) -> void:
 	if new_lane.is_bus_lane_restricted_now():
 		PddManager.register_violation(
 			"BUS_LANE",
-			"п. 18.2 ПДД РК",
-			"Выезд на выделенную полосу для маршрутных ТС (Bus Lane) в часы ее действия",
+			tr("п. 18.2 ПДД РК"),
+			tr("Выезд на выделенную полосу для маршрутных ТС (Bus Lane) в часы ее действия"),
 			TrafficViolation.Severity.MODERATE
 		)
 
 	if new_lane in old_lane.parallel_lanes and not left_blinker and not right_blinker:
 		PddManager.register_violation(
 			"NO_BLINKER_LANE_CHANGE",
-			"п. 8.1 ПДД РК",
-			"Перестроение без подачи сигнала указателями поворота",
+			tr("п. 8.1 ПДД РК"),
+			tr("Перестроение без подачи сигнала указателями поворота"),
 			TrafficViolation.Severity.MINOR
 		)
 
@@ -69,7 +69,7 @@ func _check_speed_limit() -> void:
 		_speed_violation_cooldown = 8.0
 		PddManager.register_violation(
 			FineCalculatorKZ.speeding_code("SPEEDING", speed_kmh - current_lane.speed_limit_kmh),
-			"п. 10.2 ПДД РК",
-			"Превышение скорости (%d км/ч при лимите %d км/ч)" % [int(speed_kmh), int(current_lane.speed_limit_kmh)],
+			tr("п. 10.2 ПДД РК"),
+			tr("Превышение скорости (%d км/ч при лимите %d км/ч)") % [int(speed_kmh), int(current_lane.speed_limit_kmh)],
 			TrafficViolation.Severity.MODERATE
 		)

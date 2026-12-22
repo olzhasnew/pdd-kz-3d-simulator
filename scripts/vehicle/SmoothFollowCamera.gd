@@ -21,9 +21,9 @@ func set_mode(new_mode: CameraMode) -> void:
 
 func get_mode_name() -> String:
 	match mode:
-		CameraMode.INTERIOR: return "Салон 3D (1-е лицо)"
-		CameraMode.PARKING_OVERHEAD: return "Парковка (Сверху)"
-		_: return "Снаружи (Плавная)"
+		CameraMode.INTERIOR: return tr("Салон 3D (1-е лицо)")
+		CameraMode.PARKING_OVERHEAD: return tr("Парковка (Сверху)")
+		_: return tr("Снаружи (Плавная)")
 
 func snap_to_target() -> void:
 	_initialized = false

@@ -29,10 +29,10 @@ func _draw() -> void:
 
 	# Подписи улиц
 	var lbl := Color(0.75, 0.84, 0.94)
-	draw_string(font, Vector2(center.x - 24, center.y - step_px - 10), "ул. Гоголя", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lbl)
-	draw_string(font, Vector2(center.x - 22, center.y - 10), "пр. Абая", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lbl)
-	draw_string(font, Vector2(center.x - 28, center.y + step_px + 18), "ул. Сатпаева", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lbl)
-	draw_string(font, Vector2(center.x + step_px - 28, center.y + step_px + step_px * 0.72), "Достык ↑Медеу", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.78, 0.25))
+	draw_string(font, Vector2(center.x - 24, center.y - step_px - 10), tr("ул. Гоголя"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lbl)
+	draw_string(font, Vector2(center.x - 22, center.y - 10), tr("пр. Абая"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lbl)
+	draw_string(font, Vector2(center.x - 28, center.y + step_px + 18), tr("ул. Сатпаева"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lbl)
+	draw_string(font, Vector2(center.x + step_px - 28, center.y + step_px + step_px * 0.72), tr("Достык ↑Медеу"), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.78, 0.25))
 
 	# Симуляция траектории шагов маршрута начиная от старта (пр. Абылай хана, левый нижний сегмент -> вверх)
 	var gx := -1

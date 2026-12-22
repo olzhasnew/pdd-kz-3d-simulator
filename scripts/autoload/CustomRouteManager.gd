@@ -69,7 +69,7 @@ func save_or_update_route(route_id: String, route_name: String, description: Str
 
 	var payload := {
 		"id": final_id,
-		"name": route_name.strip_edges() if route_name.strip_edges() != "" else "Новый маршрут инструктора",
+		"name": route_name.strip_edges() if route_name.strip_edges() != "" else tr("Новый маршрут инструктора"),
 		"description": description.strip_edges(),
 		"steps": steps.duplicate()
 	}
@@ -100,12 +100,12 @@ func delete_route(route_id: String) -> void:
 
 func direction_to_label(dir_int: int) -> String:
 	match dir_int:
-		int(LanePath.TurnDirection.STRAIGHT): return "⬆ Прямо на перекрестке"
-		int(LanePath.TurnDirection.RIGHT): return "➡ Поворот направо"
-		int(LanePath.TurnDirection.LEFT): return "⬅ Поворот налево"
-		int(LanePath.TurnDirection.U_TURN): return "↩ Разворот на перекрестке"
-		int(LanePath.TurnDirection.PULL_OVER): return "🅿 Остановка у правого края"
-		_: return "⬆ Прямо"
+		int(LanePath.TurnDirection.STRAIGHT): return tr("⬆ Прямо на перекрестке")
+		int(LanePath.TurnDirection.RIGHT): return tr("➡ Поворот направо")
+		int(LanePath.TurnDirection.LEFT): return tr("⬅ Поворот налево")
+		int(LanePath.TurnDirection.U_TURN): return tr("↩ Разворот на перекрестке")
+		int(LanePath.TurnDirection.PULL_OVER): return tr("🅿 Остановка у правого края")
+		_: return tr("⬆ Прямо")
 
 func _save_routes() -> void:
 	var file := FileAccess.open(ROUTES_SAVE_PATH, FileAccess.WRITE)

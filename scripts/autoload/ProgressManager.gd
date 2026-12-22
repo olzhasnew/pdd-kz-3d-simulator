@@ -6,6 +6,28 @@ signal progress_updated(completed_tasks: int, required_tasks: int, task_label: S
 const SAVE_PATH := "user://exam_history.json"
 const EXPORT_DIR := "user://exports"
 
+# Подписи печатного протокола: в шаблоне HTML они на русском и переводятся перед подстановкой данных.
+# Длинные строки стоят раньше коротких, которые в них входят.
+const PROTOCOL_LABELS: Array[String] = [
+	"<html lang=\"ru\">",
+	"Протокол практического экзамена ПДД РК",
+	"Печать / Сохранить как PDF",
+	"ЭКЗАМЕНАЦИОННЫЙ ЛИСТ ПРАКТИЧЕСКОГО ВОЖДЕНИЯ (РК)",
+	"Учебная организация:",
+	"Кандидат в водители:",
+	"Дата и время заезда:",
+	"Этап экзамена / ТС:",
+	"Итоговый результат:",
+	"Штрафные баллы: %d / 100 | Штрафы КоАП РК: %s",
+	"Журнал зафиксированных нарушений ПДД РК и регламента СпецЦОН",
+	"<th>Время</th>",
+	"<th>Статья ПДД РК</th>",
+	"Описание нарушения и место",
+	"<th>Баллы</th>",
+	"Экзаменатор / Инструктор:",
+	"Курсант:",
+]
+
 var required_tasks: int = 5
 var completed_tasks: int = 0
 var completed_autodrome_exercises: Array[String] = []
@@ -25,34 +47,34 @@ func begin_session(instructor: Node) -> void:
 	match GameSettings.current_mode:
 		GameSettings.GameMode.BEGINNER_TUTORIAL:
 			required_tasks = 10
-			emit_signal("progress_updated", 0, required_tasks, "Школа новичка (с нуля)")
+			emit_signal("progress_updated", 0, required_tasks, tr("Школа новичка (с нуля)"))
 		GameSettings.GameMode.AUTODROME_EXAM:
 			required_tasks = 4 # Эстакада, Змейка, Гараж, Параллельная парковка
-			emit_signal("progress_updated", 0, required_tasks, "Упражнения автодрома")
+			emit_signal("progress_updated", 0, required_tasks, tr("Упражнения автодрома"))
 		GameSettings.GameMode.DOSTYK_HILL_DRILL:
 			required_tasks = 2 # Остановка на склоне Достык + Подъем на верхнюю площадку Медеу
-			emit_signal("progress_updated", 0, required_tasks, "Подъем пр. Достык")
+			emit_signal("progress_updated", 0, required_tasks, tr("Подъем пр. Достык"))
 		GameSettings.GameMode.PARALLEL_PARKING_DRILL:
 			required_tasks = 1 # Параллельная парковка на ул. Сатпаева
-			emit_signal("progress_updated", 0, required_tasks, "Параллельная парковка")
+			emit_signal("progress_updated", 0, required_tasks, tr("Параллельная парковка"))
 		GameSettings.GameMode.REGULATOR_DRILL:
 			required_tasks = 1 # Проезд перекрестка с 3D-регулировщиком (Раздел 5, п. 10 ПДД РК)
-			emit_signal("progress_updated", 0, required_tasks, "Проезд под регулировщика")
+			emit_signal("progress_updated", 0, required_tasks, tr("Проезд под регулировщика"))
 		GameSettings.GameMode.RAILWAY_DRILL:
 			required_tasks = 1 # Безопасный проезд Ж/Д переезда со шлагбаумом (Раздел 15 ПДД РК)
-			emit_signal("progress_updated", 0, required_tasks, "Ж/Д переезд (Раздел 15)")
+			emit_signal("progress_updated", 0, required_tasks, tr("Ж/Д переезд (Раздел 15)"))
 		GameSettings.GameMode.CITY_EXAM:
 			var active_route := CustomRouteManager.get_active_route()
 			if not active_route.is_empty():
 				var st: Array = active_route.get("steps", [])
 				required_tasks = maxi(1, st.size())
-				emit_signal("progress_updated", 0, required_tasks, "Маршрут: " + str(active_route.get("name", "")))
+				emit_signal("progress_updated", 0, required_tasks, tr("Маршрут: ") + tr(str(active_route.get("name", ""))))
 			else:
 				required_tasks = 5
-				emit_signal("progress_updated", 0, required_tasks, "Маневры в Алматы")
+				emit_signal("progress_updated", 0, required_tasks, tr("Маневры в Алматы"))
 		_:
 			required_tasks = 99
-			emit_signal("progress_updated", 0, required_tasks, "Свободная практика")
+			emit_signal("progress_updated", 0, required_tasks, tr("Свободная практика"))
 
 	if instructor and instructor.has_signal("maneuver_completed"):
 		if not instructor.maneuver_completed.is_connected(_on_maneuver_completed):
@@ -64,10 +86,11 @@ func complete_special_exercise(exercise_id: String, display_name: String) -> voi
 	if exercise_id in completed_autodrome_exercises:
 		return
 
+	display_name = tr(display_name)
 	completed_autodrome_exercises.append(exercise_id)
 	completed_tasks = completed_autodrome_exercises.size()
 	GameSettings.speak_instruction(
-		"Элемент %s выполнен успешно!" % display_name,
+		tr("Элемент %s выполнен успешно!") % display_name,
 		"%s элементі сәтті орындалды!" % display_name,
 		"exercise_done"
 	)
@@ -81,20 +104,20 @@ func complete_special_exercise(exercise_id: String, display_name: String) -> voi
 		GameSettings.GameMode.RAILWAY_DRILL
 	] and completed_tasks >= required_tasks:
 		PddManager.is_exam_active = false
-		var title := "Сценарий выполнен успешно"
+		var title := tr("Сценарий выполнен успешно")
 		if GameSettings.current_mode == GameSettings.GameMode.AUTODROME_EXAM:
-			title = "Автодром СпецЦОНа сдан успешно (4 из 4)"
+			title = tr("Автодром СпецЦОНа сдан успешно (4 из 4)")
 		elif GameSettings.current_mode == GameSettings.GameMode.DOSTYK_HILL_DRILL:
-			title = "Подъем по пр. Достык (Медеу) пройден без ошибок"
+			title = tr("Подъем по пр. Достык (Медеу) пройден без ошибок")
 		elif GameSettings.current_mode == GameSettings.GameMode.PARALLEL_PARKING_DRILL:
-			title = "Параллельная парковка вдоль обочины сдана"
+			title = tr("Параллельная парковка вдоль обочины сдана")
 		elif GameSettings.current_mode == GameSettings.GameMode.REGULATOR_DRILL:
-			title = "Перекресток с регулировщиком (Раздел 5, п. 10 ПДД РК) пройден верно!"
+			title = tr("Перекресток с регулировщиком (Раздел 5, п. 10 ПДД РК) пройден верно!")
 		elif GameSettings.current_mode == GameSettings.GameMode.RAILWAY_DRILL:
-			title = "Железнодорожный переезд (Раздел 15 ПДД РК) пройден безопасно!"
+			title = tr("Железнодорожный переезд (Раздел 15 ПДД РК) пройден безопасно!")
 		_record_result(true, title)
 		GameSettings.speak_instruction(
-			"Поздравляем! Задание выполнено успешно.",
+			tr("Поздравляем! Задание выполнено успешно."),
 			"Құттықтаймыз! Тапсырма сәтті орындалды.",
 			"exam_passed"
 		)
@@ -110,12 +133,12 @@ func _on_maneuver_completed(success: bool) -> void:
 		return
 
 	completed_tasks += 1
-	emit_signal("progress_updated", completed_tasks, required_tasks, "Маневры в Алматы")
+	emit_signal("progress_updated", completed_tasks, required_tasks, tr("Маневры в Алматы"))
 	if completed_tasks >= required_tasks:
 		PddManager.is_exam_active = false
-		_record_result(true, "Городской маршрут СпецЦОНа (Алматы) выполнен")
+		_record_result(true, tr("Городской маршрут СпецЦОНа (Алматы) выполнен"))
 		GameSettings.speak_instruction(
-			"Поздравляем! Городской маршрут выполнен, экзамен сдан.",
+			tr("Поздравляем! Городской маршрут выполнен, экзамен сдан."),
 			"Құттықтаймыз! Қалалық бағыт орындалды, емтихан тапсырылды.",
 			"exam_passed"
 		)
@@ -124,7 +147,7 @@ func _on_maneuver_completed(success: bool) -> void:
 func _on_exam_failed(reason: String) -> void:
 	_record_result(false, reason)
 	GameSettings.speak_instruction(
-		"Экзамен не сдан. Допущено критическое нарушение или превышен лимит баллов.",
+		tr("Экзамен не сдан. Допущено критическое нарушение или превышен лимит баллов."),
 		"Емтихан тапсырылмады. Өрескел бұзушылыққа жол берілді.",
 		"exam_failed"
 	)
@@ -132,23 +155,23 @@ func _on_exam_failed(reason: String) -> void:
 func _record_result(passed: bool, summary: String) -> void:
 	var duration_sec := int((Time.get_ticks_msec() - session_start_msec) / 1000.0)
 	var mode_names := {
-		GameSettings.GameMode.BEGINNER_TUTORIAL: "Обучение с нуля",
-		GameSettings.GameMode.CITY_EXAM: "Город Алматы",
-		GameSettings.GameMode.AUTODROME_EXAM: "Автодром",
-		GameSettings.GameMode.DOSTYK_HILL_DRILL: "Подъем Достык",
-		GameSettings.GameMode.PARALLEL_PARKING_DRILL: "Параллельная парковка",
-		GameSettings.GameMode.REGULATOR_DRILL: "Регулировщик (5.10)",
-		GameSettings.GameMode.RAILWAY_DRILL: "Ж/Д переезд (Раздел 15)",
-		GameSettings.GameMode.FREE_DRIVE: "Свободный"
+		GameSettings.GameMode.BEGINNER_TUTORIAL: tr("Обучение с нуля"),
+		GameSettings.GameMode.CITY_EXAM: tr("Город Алматы"),
+		GameSettings.GameMode.AUTODROME_EXAM: tr("Автодром"),
+		GameSettings.GameMode.DOSTYK_HILL_DRILL: tr("Подъем Достык"),
+		GameSettings.GameMode.PARALLEL_PARKING_DRILL: tr("Параллельная парковка"),
+		GameSettings.GameMode.REGULATOR_DRILL: tr("Регулировщик (5.10)"),
+		GameSettings.GameMode.RAILWAY_DRILL: tr("Ж/Д переезд (Раздел 15)"),
+		GameSettings.GameMode.FREE_DRIVE: tr("Свободный")
 	}
-	var weather_name := "Ясно" if GameSettings.weather_mode == GameSettings.WeatherMode.CLEAR else ("Дождь" if GameSettings.weather_mode == GameSettings.WeatherMode.RAIN else "Гололед")
+	var weather_name := tr("Ясно") if GameSettings.weather_mode == GameSettings.WeatherMode.CLEAR else (tr("Дождь") if GameSettings.weather_mode == GameSettings.WeatherMode.RAIN else tr("Гололед"))
 	var record := {
 		"date": Time.get_datetime_string_from_system(),
-		"cadet_name": GameSettings.cadet_name,
-		"school_name": GameSettings.driving_school_name,
+		"cadet_name": tr(GameSettings.cadet_name),
+		"school_name": tr(GameSettings.driving_school_name),
 		"car_model": GameSettings.get_car_display_name(),
 		"weather": "%s / %s" % [weather_name, GameSettings.get_time_display_name()],
-		"mode": mode_names.get(GameSettings.current_mode, "Город"),
+		"mode": mode_names.get(GameSettings.current_mode, tr("Город")),
 		"passed": passed,
 		"summary": summary,
 		"penalty_points": PddManager.total_penalty_points,
@@ -172,8 +195,8 @@ func export_record_to_csv(record: Dictionary) -> String:
 		return ""
 
 	file.store_buffer(PackedByteArray([0xEF, 0xBB, 0xBF]))
-	file.store_line("Автошкола;Курсант;Дата;Режим;Автомобиль;Погода и время;Результат;Штрафные баллы;Штрафы КоАП РК (тенге);Со скидкой 50% (тенге);Длительность (сек)")
-	var res_str := "СДАН" if record.get("passed", false) else "НЕ СДАН"
+	file.store_line(tr("Автошкола;Курсант;Дата;Режим;Автомобиль;Погода и время;Результат;Штрафные баллы;Штрафы КоАП РК (тенге);Со скидкой 50% (тенге);Длительность (сек)"))
+	var res_str := tr("СДАН") if record.get("passed", false) else tr("НЕ СДАН")
 	var f_sum := FineCalculatorKZ.sum_violations_kzt(record.get("violations", []))
 	file.store_line("%s;%s;%s;%s;%s;%s;%s;%d;%d;%d;%d" % [
 		record.get("school_name", ""),
@@ -189,7 +212,7 @@ func export_record_to_csv(record: Dictionary) -> String:
 		int(record.get("duration_sec", 0))
 	])
 	file.store_line("")
-	file.store_line("№;Время от старта (сек);Статья ПДД РК;Описание нарушения;Штрафные баллы;Координата X;Координата Z")
+	file.store_line(tr("№;Время от старта (сек);Статья ПДД РК;Описание нарушения;Штрафные баллы;Координата X;Координата Z"))
 	var violations: Array = record.get("violations", [])
 	for i in range(violations.size()):
 		var v: Dictionary = violations[i]
@@ -214,15 +237,15 @@ func export_record_to_printable_html(record: Dictionary) -> String:
 		return ""
 
 	var passed: bool = record.get("passed", false)
-	var status_badge := "<span style='color:#15803d;font-weight:bold;'>СДАН (ӨТТІ)</span>" if passed else "<span style='color:#b91c1c;font-weight:bold;'>НЕ СДАН (ӨТПЕДІ)</span>"
+	var status_badge := tr("<span style='color:#15803d;font-weight:bold;'>СДАН (ӨТТІ)</span>") if passed else tr("<span style='color:#b91c1c;font-weight:bold;'>НЕ СДАН (ӨТПЕДІ)</span>")
 	var rows_html := ""
 	var violations: Array = record.get("violations", [])
 	if violations.is_empty():
-		rows_html = "<tr><td colspan='5' style='text-align:center;'>Нарушений ПДД РК не зафиксировано</td></tr>"
+		rows_html = tr("<tr><td colspan='5' style='text-align:center;'>Нарушений ПДД РК не зафиксировано</td></tr>")
 	else:
 		for i in range(violations.size()):
 			var v: Dictionary = violations[i]
-			rows_html += "<tr><td>%d</td><td>%d сек</td><td><b>%s</b></td><td>%s<br><small>Координаты: X=%.1f, Z=%.1f</small></td><td>+%d</td></tr>" % [
+			rows_html += tr("<tr><td>%d</td><td>%d сек</td><td><b>%s</b></td><td>%s<br><small>Координаты: X=%.1f, Z=%.1f</small></td><td>+%d</td></tr>") % [
 				i + 1,
 				int(v.get("elapsed_sec", 0)),
 				v.get("article", ""),
@@ -232,7 +255,7 @@ func export_record_to_printable_html(record: Dictionary) -> String:
 				int(v.get("points", 0))
 			]
 
-	var html := """<!DOCTYPE html>
+	var template := """<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -270,7 +293,10 @@ func export_record_to_printable_html(record: Dictionary) -> String:
   <div>Курсант: ______________________</div>
 </div>
 </body>
-</html>""" % [
+</html>"""
+	for label in PROTOCOL_LABELS:
+		template = template.replace(label, tr(label))
+	var html := template % [
 		record.get("school_name", ""),
 		record.get("cadet_name", ""),
 		record.get("date", ""),
@@ -279,7 +305,7 @@ func export_record_to_printable_html(record: Dictionary) -> String:
 		record.get("weather", ""),
 		status_badge,
 		int(record.get("penalty_points", 0)),
-		"%s (50%% за 7 сут.: %s)" % [
+		tr("%s (50%% за 7 сут.: %s)") % [
 			FineCalculatorKZ.format_kzt(int(FineCalculatorKZ.sum_violations_kzt(violations)["kzt"])),
 			FineCalculatorKZ.format_kzt(int(FineCalculatorKZ.sum_violations_kzt(violations)["kzt_50"]))
 		],
@@ -312,9 +338,9 @@ func complete_beginner_tutorial() -> void:
 		return
 	completed_tasks = required_tasks
 	PddManager.is_exam_active = false
-	_record_result(true, "Интерактивный курс «Обучение с нуля» (10/10) пройден")
+	_record_result(true, tr("Интерактивный курс «Обучение с нуля» (10/10) пройден"))
 	GameSettings.speak_instruction(
-		"Поздравляем! Базовый курс вождения с нуля пройден. Теперь вы готовы к экзамену на автодроме и в городе Алматы!",
+		tr("Поздравляем! Базовый курс вождения с нуля пройден. Теперь вы готовы к экзамену на автодроме и в городе Алматы!"),
 		"Құттықтаймыз! Нөлден бастап жүргізу курсы аяқталды. Енді автодром мен Алматы қаласындағы емтиханға дайынсыз!",
 		"exam_passed"
 	)

@@ -57,13 +57,13 @@ func is_crossing_forbidden() -> bool:
 func get_human_hint() -> String:
 	match current_phase:
 		CrossingPhase.OPEN_LUNAR:
-			return "🚆 Ж/Д ПЕРЕЕЗД (Раздел 5, п. 31 ПДД РК): Мигает БЕЛО-ЛУННЫЙ сигнал, шлагбаум поднят — проезд РАЗРЕШЕН (не останавливайтесь на путях!)."
+			return tr("🚆 Ж/Д ПЕРЕЕЗД (Раздел 5, п. 31 ПДД РК): Мигает БЕЛО-ЛУННЫЙ сигнал, шлагбаум поднят — проезд РАЗРЕШЕН (не останавливайтесь на путях!).")
 		CrossingPhase.CLOSING_WARNING:
-			return "🚨 Ж/Д ПЕРЕЕЗД (Раздел 15, п. 3 ПДД РК): КРАСНЫЙ сигнал + звонок, шлагбаум закрывается — СТОЙТЕ у стоп-линии!"
+			return tr("🚨 Ж/Д ПЕРЕЕЗД (Раздел 15, п. 3 ПДД РК): КРАСНЫЙ сигнал + звонок, шлагбаум закрывается — СТОЙТЕ у стоп-линии!")
 		CrossingPhase.CLOSED_TRAIN_PASSING:
-			return "🚂 Ж/Д ПЕРЕЕЗД ЗАКРЫТ (Раздел 15, п. 3 ПДД РК): Приближается и проходит поезд КТЖ — ждите полного поднятия шлагбаума!"
+			return tr("🚂 Ж/Д ПЕРЕЕЗД ЗАКРЫТ (Раздел 15, п. 3 ПДД РК): Приближается и проходит поезд КТЖ — ждите полного поднятия шлагбаума!")
 		CrossingPhase.OPENING:
-			return "⚠ Ж/Д ПЕРЕЕЗД ОТКРЫВАЕТСЯ: Дождитесь полного поднятия шлагбаума и включения БЕЛО-ЛУННОГО сигнала!"
+			return tr("⚠ Ж/Д ПЕРЕЕЗД ОТКРЫВАЕТСЯ: Дождитесь полного поднятия шлагбаума и включения БЕЛО-ЛУННОГО сигнала!")
 	return ""
 
 func _physics_process(delta: float) -> void:
@@ -167,8 +167,8 @@ func _check_player_waiting_and_tracks(delta: float) -> void:
 				_stopped_on_tracks_timer = 0.0
 				PddManager.register_violation(
 					"RAILWAY_STOP_ON_TRACKS",
-					"Раздел 15, п. 3 (п. 115) ПДД РК",
-					"Остановка транспортного средства непосредственно на железнодорожном переезде запрещена!",
+					tr("Раздел 15, п. 3 (п. 115) ПДД РК"),
+					tr("Остановка транспортного средства непосредственно на железнодорожном переезде запрещена!"),
 					TrafficViolation.Severity.CRITICAL,
 					6.0
 				)
@@ -183,8 +183,8 @@ func _on_tracks_entered(body: Node3D) -> void:
 		if _crossing_entry_was_forbidden:
 			PddManager.register_violation(
 				"RAILWAY_RED_OR_BARRIER",
-				"Раздел 15, п. 3 (п. 115) ПДД РК",
-				"Выезд на железнодорожный переезд при запрещающем красном сигнале или закрывающемся шлагбауме!",
+				tr("Раздел 15, п. 3 (п. 115) ПДД РК"),
+				tr("Выезд на железнодорожный переезд при запрещающем красном сигнале или закрывающемся шлагбауме!"),
 				TrafficViolation.Severity.CRITICAL
 			)
 
@@ -197,11 +197,11 @@ func _on_tracks_exited(body: Node3D) -> void:
 			if GameSettings.current_mode == GameSettings.GameMode.RAILWAY_DRILL:
 				if _player_waited_at_red:
 					_player_crossed_safely = true
-					ProgressManager.complete_special_exercise("RAILWAY_SAFE_PASS", "Ж/Д переезд (Раздел 15)")
+					ProgressManager.complete_special_exercise("RAILWAY_SAFE_PASS", tr("Ж/Д переезд (Раздел 15)"))
 				else:
 					# Если игрок проскочил до закрытия, мягко напоминаем дождаться закрытия или засчитываем проезд
 					_player_crossed_safely = true
-					ProgressManager.complete_special_exercise("RAILWAY_SAFE_PASS", "Ж/Д переезд (Раздел 15)")
+					ProgressManager.complete_special_exercise("RAILWAY_SAFE_PASS", tr("Ж/Д переезд (Раздел 15)"))
 
 func _on_approach_bypass_entered(body: Node3D) -> void:
 	var telemetry := body.get_node_or_null("CarTelemetry") as CarTelemetry
@@ -211,8 +211,8 @@ func _on_approach_bypass_entered(body: Node3D) -> void:
 	if telemetry.current_lane.lane_type == LanePath.LaneType.ONCOMING:
 		PddManager.register_violation(
 			"RAILWAY_ONCOMING_BYPASS",
-			"Раздел 15, п. 3 / Раздел 11, п. 5 ПДД РК",
-			"Запрещен обгон и объезд с выездом на встречную полосу перед железнодорожным переездом!",
+			tr("Раздел 15, п. 3 / Раздел 11, п. 5 ПДД РК"),
+			tr("Запрещен обгон и объезд с выездом на встречную полосу перед железнодорожным переездом!"),
 			TrafficViolation.Severity.CRITICAL
 		)
 

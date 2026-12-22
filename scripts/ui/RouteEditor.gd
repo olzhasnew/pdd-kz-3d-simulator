@@ -50,7 +50,7 @@ func _refresh_routes_list(select_idx: int = 0) -> void:
 	routes_list.clear()
 	for r in CustomRouteManager.routes:
 		var steps_cnt: int = (r.get("steps", []) as Array).size()
-		routes_list.add_item("%s (%d шагов)" % [r.get("name", "Маршрут"), steps_cnt])
+		routes_list.add_item(tr("%s (%d шагов)") % [tr(str(r.get("name", "Маршрут"))), steps_cnt])
 
 	if routes_list.item_count > 0:
 		var idx := clampi(select_idx, 0, routes_list.item_count - 1)
@@ -62,36 +62,36 @@ func _on_route_selected(index: int) -> void:
 		return
 	var r: Dictionary = CustomRouteManager.routes[index]
 	_editing_route_id = str(r.get("id", ""))
-	route_name_input.text = str(r.get("name", ""))
-	route_desc_input.text = str(r.get("description", ""))
+	route_name_input.text = tr(str(r.get("name", "")))
+	route_desc_input.text = tr(str(r.get("description", "")))
 	_editing_steps.clear()
 	for s in r.get("steps", []):
 		_editing_steps.append(int(s))
 	_refresh_steps_ui()
-	status_label.text = "Редактирование маршрута: " + route_name_input.text
+	status_label.text = tr("Редактирование маршрута: ") + route_name_input.text
 
 func _on_new_route() -> void:
 	_editing_route_id = ""
-	route_name_input.text = "Авторский маршрут автошколы"
-	route_desc_input.text = "Индивидуальный план экзамена для курсанта"
+	route_name_input.text = tr("Авторский маршрут автошколы")
+	route_desc_input.text = tr("Индивидуальный план экзамена для курсанта")
 	_editing_steps = [
 		int(LanePath.TurnDirection.STRAIGHT),
 		int(LanePath.TurnDirection.RIGHT),
 		int(LanePath.TurnDirection.PULL_OVER)
 	]
 	_refresh_steps_ui()
-	status_label.text = "Создан черновик нового маршрута. Добавьте шаги и нажмите «Сохранить»."
+	status_label.text = tr("Создан черновик нового маршрута. Добавьте шаги и нажмите «Сохранить».")
 
 func _on_delete_route() -> void:
 	if _editing_route_id == "":
 		return
 	CustomRouteManager.delete_route(_editing_route_id)
 	_refresh_routes_list(0)
-	status_label.text = "Маршрут удален."
+	status_label.text = tr("Маршрут удален.")
 
 func _add_step(dir_int: int) -> void:
 	if _editing_steps.size() >= 15:
-		status_label.text = "Максимум 15 шагов в одном маршруте."
+		status_label.text = tr("Максимум 15 шагов в одном маршруте.")
 		return
 	_editing_steps.append(dir_int)
 	_refresh_steps_ui()
@@ -127,7 +127,7 @@ func _refresh_steps_ui() -> void:
 
 func _on_save_route() -> void:
 	if _editing_steps.is_empty():
-		status_label.text = "Добавьте хотя бы 1 маневр перед сохранением."
+		status_label.text = tr("Добавьте хотя бы 1 маневр перед сохранением.")
 		return
 	_editing_route_id = CustomRouteManager.save_or_update_route(
 		_editing_route_id,
@@ -141,11 +141,11 @@ func _on_save_route() -> void:
 			target_idx = i
 			break
 	_refresh_routes_list(target_idx)
-	status_label.text = "Маршрут сохранен в базу инструктора (user://custom_routes.json)!"
+	status_label.text = tr("Маршрут сохранен в базу инструктора (user://custom_routes.json)!")
 
 func _on_launch_route() -> void:
 	if _editing_steps.is_empty():
-		status_label.text = "Невозможно запустить пустой маршрут."
+		status_label.text = tr("Невозможно запустить пустой маршрут.")
 		return
 	_on_save_route()
 	GameSettings.current_mode = GameSettings.GameMode.CITY_EXAM

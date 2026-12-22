@@ -74,16 +74,16 @@ func _evaluate_parking() -> void:
 	if not _had_right_blinker:
 		PddManager.register_violation(
 			"PARALLEL_PARKING_NO_BLINKER",
-			"п. 8.1 ПДД РК",
-			"Параллельная парковка без заблаговременного включения правого поворотника",
+			tr("п. 8.1 ПДД РК"),
+			tr("Параллельная парковка без заблаговременного включения правого поворотника"),
 			TrafficViolation.Severity.MINOR
 		)
 
 	if not _entered_in_reverse:
 		PddManager.register_violation(
 			"PARALLEL_PARKING_NOT_REVERSE",
-			"Регламент СпецЦОНа (Парковка)",
-			"Заезд на параллельную парковку должен выполняться задним ходом",
+			tr("Регламент СпецЦОНа (Парковка)"),
+			tr("Заезд на параллельную парковку должен выполняться задним ходом"),
 			TrafficViolation.Severity.MODERATE
 		)
 		return
@@ -91,8 +91,8 @@ func _evaluate_parking() -> void:
 	if live_angle_deg > max_angle_error_deg:
 		PddManager.register_violation(
 			"PARALLEL_PARKING_ANGLE",
-			"п. 12.2 ПДД РК",
-			"Автомобиль поставлен не параллельно бордюру (отклонение %.1f° при норме ≤ 8°)" % live_angle_deg,
+			tr("п. 12.2 ПДД РК"),
+			tr("Автомобиль поставлен не параллельно бордюру (отклонение %.1f° при норме ≤ 8°)") % live_angle_deg,
 			TrafficViolation.Severity.MODERATE
 		)
 		return
@@ -100,8 +100,8 @@ func _evaluate_parking() -> void:
 	if float(live_curb_cm) > max_curb_distance_m * 100.0:
 		PddManager.register_violation(
 			"PARALLEL_PARKING_CURB",
-			"п. 12.2 / Регламент СпецЦОНа",
-			"Большое расстояние до бордюра (%d см при норме ≤ 40 см)" % live_curb_cm,
+			tr("п. 12.2 / Регламент СпецЦОНа"),
+			tr("Большое расстояние до бордюра (%d см при норме ≤ 40 см)") % live_curb_cm,
 			TrafficViolation.Severity.MODERATE
 		)
 		return
@@ -113,10 +113,10 @@ func _evaluate_parking() -> void:
 func get_live_hint_text() -> String:
 	if not _player:
 		return ""
-	var rev_str := "ДА" if _entered_in_reverse else "НЕТ (вкл. R)"
-	var blk_str := "ДА" if _had_right_blinker else "НЕТ (вкл. E)"
-	var status := "ПОСТАВЬТЕ НА РУЧНИК [Space]!" if live_is_aligned else "Выровняйте авто вдоль бордюра"
-	return "ПАРКОВКА: Бордюр %d см (≤40) | Угол %.1f° (≤8°) | R: %s | Поворотник: %s — %s" % [
+	var rev_str := tr("ДА") if _entered_in_reverse else tr("НЕТ (вкл. R)")
+	var blk_str := tr("ДА") if _had_right_blinker else tr("НЕТ (вкл. E)")
+	var status := tr("ПОСТАВЬТЕ НА РУЧНИК [Space]!") if live_is_aligned else tr("Выровняйте авто вдоль бордюра")
+	return tr("ПАРКОВКА: Бордюр %d см (≤40) | Угол %.1f° (≤8°) | R: %s | Поворотник: %s — %s") % [
 		live_curb_cm, live_angle_deg, rev_str, blk_str, status
 	]
 

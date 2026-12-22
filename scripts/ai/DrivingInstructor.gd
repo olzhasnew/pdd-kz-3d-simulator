@@ -61,15 +61,15 @@ func _physics_process(_delta: float) -> void:
 			if lane.is_bus_lane_restricted_now():
 				PddManager.register_violation(
 					"STOP_ON_BUS_LANE",
-					"п. 12.4 / п. 18.2 ПДД РК",
-					"Остановка на выделенной полосе для маршрутных ТС (Bus Lane) запрещена",
+					tr("п. 12.4 / п. 18.2 ПДД РК"),
+					tr("Остановка на выделенной полосе для маршрутных ТС (Bus Lane) запрещена"),
 					TrafficViolation.Severity.MODERATE
 				)
 			elif not lane.is_rightmost_curb_lane:
 				PddManager.register_violation(
 					"STOP_NOT_AT_CURB",
-					"п. 12.1 ПДД РК",
-					"Остановка выполнена не у правого края проезжей части",
+					tr("п. 12.1 ПДД РК"),
+					tr("Остановка выполнена не у правого края проезжей части"),
 					TrafficViolation.Severity.MODERATE
 				)
 			else:
@@ -184,16 +184,16 @@ func _classify_turn(from_lane: LanePath, to_lane: LanePath) -> LanePath.TurnDire
 
 func _announce_command(dir: LanePath.TurnDirection) -> void:
 	var texts := {
-		LanePath.TurnDirection.STRAIGHT: ["На ближайшем перекрестке двигайтесь прямо", "Жақын маңдағы қиылыста тура жүріңіз", "go_straight"],
-		LanePath.TurnDirection.RIGHT: ["На ближайшем перекрестке поверните направо", "Жақын маңдағы қиылыста оңға бұрылыңыз", "turn_right"],
-		LanePath.TurnDirection.LEFT: ["На ближайшем перекрестке поверните налево", "Жақын маңдағы қиылыста солға бұрылыңыз", "turn_left"],
-		LanePath.TurnDirection.U_TURN: ["На ближайшем перекрестке выполните разворот", "Жақын маңдағы қиылыста кері бұрылыңыз", "u_turn"],
-		LanePath.TurnDirection.PULL_OVER: ["Выберите место и остановитесь у правого края проезжей части", "Жолдың оң жақ шетіне тоқтаңыз", "pull_over"]
+		LanePath.TurnDirection.STRAIGHT: [tr("На ближайшем перекрестке двигайтесь прямо"), "Жақын маңдағы қиылыста тура жүріңіз", "go_straight"],
+		LanePath.TurnDirection.RIGHT: [tr("На ближайшем перекрестке поверните направо"), "Жақын маңдағы қиылыста оңға бұрылыңыз", "turn_right"],
+		LanePath.TurnDirection.LEFT: [tr("На ближайшем перекрестке поверните налево"), "Жақын маңдағы қиылыста солға бұрылыңыз", "turn_left"],
+		LanePath.TurnDirection.U_TURN: [tr("На ближайшем перекрестке выполните разворот"), "Жақын маңдағы қиылыста кері бұрылыңыз", "u_turn"],
+		LanePath.TurnDirection.PULL_OVER: [tr("Выберите место и остановитесь у правого края проезжей части"), "Жолдың оң жақ шетіне тоқтаңыз", "pull_over"]
 	}
 
 	var trio: Array = texts[dir]
 	var step_prefix := ""
 	if not _scripted_steps.is_empty():
-		step_prefix = "[Шаг %d/%d] " % [mini(_scripted_step_index, _scripted_steps.size()), _scripted_steps.size()]
+		step_prefix = tr("[Шаг %d/%d] ") % [mini(_scripted_step_index, _scripted_steps.size()), _scripted_steps.size()]
 	emit_signal("instruction_issued", step_prefix + trio[0], trio[1], dir)
 	GameSettings.speak_instruction(trio[0], trio[1], trio[2])

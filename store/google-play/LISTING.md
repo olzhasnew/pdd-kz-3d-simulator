@@ -5,7 +5,7 @@
 Тексты готовы для вставки в Play Console → «Развитие» → «Присутствие в магазине» → «Основная страница».
 Лимиты Google Play: название ≤ 30 символов, краткое описание ≤ 80, полное описание ≤ 4000.
 
-Язык по умолчанию: **русский (ru-RU)**. Перевод: **казахский (kk)**.
+Язык по умолчанию: **русский (ru-RU)**. Переводы: **казахский (kk)**, **английский (en-US)**.
 
 ---
 
@@ -57,7 +57,7 @@
 • Экспорт протокола в CSV и HTML для печати.
 • Редактор собственных маршрутов.
 
-ЯЗЫКИ: подсказки инструктора на русском и казахском.
+ЯЗЫКИ: русский и английский, голос инструктора также на казахском.
 
 БЕСПЛАТНО И ПО ПОДПИСКЕ
 Автодром СпецЦОН доступен бесплатно. Остальные режимы открываются подпиской на 1 месяц. Подписка не продлевается автоматически: когда месяц закончится, его можно купить снова в приложении. Оплата через Google Play.
@@ -118,7 +118,7 @@
 • Хаттаманы CSV және басып шығаруға арналған HTML форматында экспорттау.
 • Өз бағыттарыңыздың редакторы.
 
-ТІЛДЕР: нұсқаушы кеңестері орыс және қазақ тілдерінде.
+ТІЛДЕР: орыс және ағылшын, нұсқаушы дауысы қазақ тілінде де бар.
 
 ТЕГІН ЖӘНЕ ЖАЗЫЛЫМ БОЙЫНША
 Арнаулы ХҚКО автодромы тегін. Қалған режимдер 1 айлық жазылыммен ашылады. Жазылым автоматты түрде ұзартылмайды: ай біткенде оны қосымшада қайта сатып алуға болады. Төлем Google Play арқылы.
@@ -130,6 +130,67 @@
 ```
 
 > Казахский перевод сделан мной: перед публикацией стоит дать его прочитать носителю языка.
+
+---
+
+## English (en-US)
+
+### Title (25 / 30)
+
+```
+PDD KZ 3D: Almaty Driving
+```
+
+### Short description (75 / 80)
+
+```
+3D driving simulator for Kazakhstan's rules: Almaty city, test ground, quiz
+```
+
+### Full description
+
+```
+Preparing for the driving test in Kazakhstan or want to refresh the traffic rules? PDD KZ 3D is a training simulator where you drive through real situations under Kazakhstan's traffic rules while a virtual instructor gives tips and records your mistakes.
+
+8 MODES
+• Learn from scratch: step by step and without penalties. Seat belt, lights, gears, moving off, stopping.
+• Almaty city exam: a route along Abylai Khan Ave, Gogol St, Dostyk Ave, Satpayev St and Nazarbayev Ave with instructor commands.
+• Training ground: hill start ramp, slalom, reversing into a garage and parallel parking.
+• Dostyk Ave climb: moving off on a slope.
+• Parallel parking with 3D guides.
+• Traffic officer: read the officer's body and baton.
+• Railway crossing: barrier, lights and a train.
+• Free practice around the whole city.
+
+RULES AND FINES
+• Violations refer to clauses of the KZ Traffic Rules and the Administrative Code.
+• Fine calculator in tenge, with the 50% discount for paying within 7 days.
+• Sergek cameras: speed, bus lane, seat belt.
+• Safe distance, pedestrian crossings, traffic lights and priority at intersections.
+• Theory questions on 26 topics, after a mistake or in a separate quiz.
+
+REALISTIC DRIVING
+• 3D cabin with a steering wheel, dashboard, turn signals, wipers and mirrors.
+• Manual or automatic gearbox, clutch, handbrake, ABS/ESP, speed limiter.
+• Summer and winter, rain and black ice, morning, day, dusk and night.
+• City traffic with 9 vehicle types and pedestrians.
+• 3D replay of violations from different cameras.
+
+FOR DRIVING SCHOOLS
+• Instructor's office: drive history, points and mistake review.
+• Report export to CSV and printable HTML.
+• Editor for your own routes.
+
+LANGUAGES: English and Russian on screen, instructor voice also in Kazakh.
+
+FREE AND SUBSCRIPTION
+The training ground is free. The other modes open with a 1-month subscription. It does not renew automatically: when the month ends, you can buy it again in the app. Payment is through Google Play.
+
+NO ADS
+No ads and no personal data collection. The training modes work offline, and your progress is stored only on your device.
+
+Important: this is a training app. It is not an official app of the driving test centres, the Ministry of Internal Affairs of Kazakhstan or the Sergek system, and it does not replace driving school lessons. Always check the current official traffic rules.
+```
 
 ---
 

@@ -49,12 +49,12 @@ func _display_question(q: Dictionary) -> void:
 	if article_label:
 		if _drill_mode:
 			var total := TheoryQuizDB.get_all_questions().size()
-			article_label.text = "ТРЕНАЖЕР БИЛЕТОВ ПДД РК • Вопрос %d из %d (%s)" % [_drill_index + 1, total, q["article"]]
+			article_label.text = tr("ТРЕНАЖЕР БИЛЕТОВ ПДД РК • Вопрос %d из %d (%s)") % [_drill_index + 1, total, tr(q["article"])]
 		else:
-			article_label.text = "РАЗБОР НАРУШЕНИЯ ПО БИЛЕТУ ПДД РК • %s" % q["article"]
+			article_label.text = tr("РАЗБОР НАРУШЕНИЯ ПО БИЛЕТУ ПДД РК • %s") % tr(q["article"])
 
 	if question_label:
-		question_label.text = q["question"]
+		question_label.text = tr(q["question"])
 
 	if feedback_label:
 		feedback_label.text = ""
@@ -68,7 +68,7 @@ func _display_question(q: Dictionary) -> void:
 		var options: Array = q["options"]
 		for i in range(options.size()):
 			var btn := Button.new()
-			btn.text = "%d. %s" % [i + 1, options[i]]
+			btn.text = "%d. %s" % [i + 1, tr(options[i])]
 			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			# Godot 4.3 sizes a wrapped Button for zero width (one word per line, thousands of px tall)
@@ -90,11 +90,11 @@ func _on_answer_selected(chosen_idx: int) -> void:
 		_drill_score += 1
 		if not _drill_mode and _pending_refund > 0:
 			PddManager.refund_points(_pending_refund)
-			feedback_label.text = "ВЕРНО! Списано %d штрафных баллов за знание правил.\n%s" % [_pending_refund, _current_question["explanation"]]
+			feedback_label.text = tr("ВЕРНО! Списано %d штрафных баллов за знание правил.\n%s") % [_pending_refund, tr(_current_question["explanation"])]
 		else:
-			feedback_label.text = "ВЕРНО!\n%s" % _current_question["explanation"]
+			feedback_label.text = tr("ВЕРНО!\n%s") % tr(_current_question["explanation"])
 	else:
-		feedback_label.text = "НЕВЕРНО (правильный ответ №%d).\n%s" % [correct_idx + 1, _current_question["explanation"]]
+		feedback_label.text = tr("НЕВЕРНО (правильный ответ №%d).\n%s") % [correct_idx + 1, tr(_current_question["explanation"])]
 
 	if continue_button:
 		continue_button.visible = true
