@@ -5,6 +5,10 @@ extends Node
 ## Что бесплатно, настраивается в FREE_MODES. На Windows и в редакторе всё открыто:
 ## платный доступ включается только в Android-сборке с плагином GodotGooglePlayBilling.
 
+## Закрытое тестирование: все режимы открыты без подписки.
+## ПЕРЕД ВЫПУСКОМ В PRODUCTION вернуть false, иначе подписку никто не увидит.
+const OPEN_FOR_TESTING := true
+
 signal access_changed(has_access: bool)
 signal status_message(text: String)
 
@@ -58,7 +62,7 @@ func is_mode_free(mode: int) -> bool:
 
 
 func can_play(mode: int) -> bool:
-	return has_access or is_mode_free(mode)
+	return OPEN_FOR_TESTING or has_access or is_mode_free(mode)
 
 
 func price_text() -> String:
