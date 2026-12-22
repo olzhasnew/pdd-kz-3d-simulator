@@ -91,7 +91,7 @@ func _ready() -> void:
 			GameSettings.GameMode.DOSTYK_HILL_DRILL:
 				instructor_label.text = "Подъем по пр. Достык (Медеу): Остановитесь на склоне и поднимитесь без отката > 30 см ([Backspace] — повтор)"
 			GameSettings.GameMode.PARALLEL_PARKING_DRILL:
-				instructor_label.text = "Параллельная парковка (ул. Сатпаева): Вкл. правый поворотник [E], заезд задним ходом [F], бордюр ≤ 40 см"
+				instructor_label.text = "Параллельная парковка (ул. Сатпаева): Вкл. правый поворотник [E], заезд задним ходом [↓], бордюр ≤ 40 см"
 			GameSettings.GameMode.REGULATOR_DRILL:
 				instructor_label.text = "Регулировщик (Абылай хана / Гоголя): Следите за положением корпуса и жезла (Раздел 5, п. 10 ПДД РК)!"
 			GameSettings.GameMode.RAILWAY_DRILL:
@@ -213,7 +213,7 @@ func _update_start_panel(delta: float) -> void:
 	lines.append("%s  Ремень безопасности — %s" % [ok if car.seatbelt_fastened else no, "кнопка РЕМ" if touch else "[B]"])
 	lines.append("%s  Ближний свет фар — %s" % [ok if car.headlights_on else no, "кнопка ФАРЫ" if touch else "[L]"])
 	var in_d := car.current_gear > 0
-	lines.append("%s  Передача: %s — %s" % [ok if in_d else "•", "вперёд (D)" if in_d else "назад (R)", "кнопка R/D" if touch else "[R] вперёд / [F] назад"])
+	lines.append("%s  Передача: %s — %s" % [ok if in_d else "•", "вперёд (D)" if in_d else "назад (R)", "кнопка R/D" if touch else "назад: стоя нажмите [↓] ещё раз; вперёд: [↑]"])
 	lines.append("")
 	if touch:
 		lines.append("▶ Держите ГАЗ — машина поедет (ручник снимется сам). ТОРМОЗ — остановка, ◀ РУЛЬ ▶ — поворот.")
@@ -649,7 +649,7 @@ func _update_diagnostics_overlay() -> void:
 	var rad_txt := ("%.1f м (%.1f с)" % [car.front_obstacle_dist_m, car.front_headway_sec]) if (car and car.front_obstacle_dist_m < 28.0) else "Свободно (>28 м)"
 	var npc_cnt := get_tree().get_nodes_in_group("pedestrians").size()
 	var bot_cnt := get_tree().get_nodes_in_group("traffic").size()
-	diagnostics_label.text = "[F3] ДИАГНОСТИКА v8.7.1\nFPS: %d (%.1f мс) | Сцепление: %.2f | ABS: %s\nКоорд: X=%.1f Y=%.1f Z=%.1f\nРадар дистанции: %s\nНПС: %d | Трафик: %d | Штрафы: %s" % [
+	diagnostics_label.text = "[F3] ДИАГНОСТИКА v8.7.2\nFPS: %d (%.1f мс) | Сцепление: %.2f | ABS: %s\nКоорд: X=%.1f Y=%.1f Z=%.1f\nРадар дистанции: %s\nНПС: %d | Трафик: %d | Штрафы: %s" % [
 		fps, frame_ms, slip, ("ВКЛ" if GameSettings.abs_enabled else "ВЫКЛ"),
 		pos.x, pos.y, pos.z, rad_txt, npc_cnt, bot_cnt,
 		FineCalculatorKZ.format_kzt(PddManager.total_fine_kzt)

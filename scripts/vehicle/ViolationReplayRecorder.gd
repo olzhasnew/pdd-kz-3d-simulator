@@ -27,6 +27,7 @@ var _saved_car_transform: Transform3D
 var _saved_linear_vel: Vector3
 var _saved_angular_vel: Vector3
 var _saved_freeze: bool = false
+var _saved_gravity: float = 1.0
 var _marker_node: Node3D = null
 
 func _ready() -> void:
@@ -100,7 +101,11 @@ func start_replay(clip_idx: int = -1) -> bool:
 		_saved_linear_vel = car.linear_velocity
 		_saved_angular_vel = car.angular_velocity
 		_saved_freeze = car.freeze
-		car.freeze = true
+		# v8.7.2: НЕ замораживаем VehicleBody3D — у замороженного тела Godot считает обороты колёс
+		# делением на нулевой шаг (NaN), и после «✕ Выйти» машина улетала в NaN, экран заливало
+		# цветом неба. Вместо этого держим тело без гравитации и обнуляем скорость каждый кадр.
+		_saved_gravity = car.gravity_scale
+		car.gravity_scale = 0.0
 		PddManager.is_in_replay = true
 		is_playing_replay = true
 
@@ -126,7 +131,9 @@ func stop_replay() -> void:
 		car.global_transform = _saved_car_transform
 		car.linear_velocity = Vector3.ZERO
 		car.angular_velocity = Vector3.ZERO
+		car.gravity_scale = _saved_gravity
 		car.freeze = _saved_freeze
+		car.sleeping = false
 	if camera:
 		camera.snap_to_target()
 	emit_signal("replay_ended")
@@ -186,6 +193,8 @@ func _apply_replay_frame(clip: Dictionary, t_sec: float) -> void:
 	var snap: Dictionary = frames[idx]
 
 	car.global_transform = snap["transform"]
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
 	car.steering = float(snap.get("steering", 0.0))
 	car.current_rpm = float(snap.get("rpm", 820.0))
 	car.current_gear = int(snap.get("gear", 1))
@@ -226,7 +235,8 @@ func _spawn_violation_marker(pos: Vector3) -> void:
 	_clear_violation_marker()
 	_marker_node = Node3D.new()
 	_marker_node.position = pos
-	get_tree().current_scene.add_child(_marker_node)
+	var host: Node = get_tree().current_scene if get_tree().current_scene else car.get_parent()
+	host.add_child(_marker_node)
 
 	var ring_m := StandardMaterial3D.new()
 	ring_m.albedo_color = Color(1.0, 0.12, 0.12, 0.55)
