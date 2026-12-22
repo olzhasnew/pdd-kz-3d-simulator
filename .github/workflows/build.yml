@@ -139,6 +139,13 @@ jobs:
       - uses: ./.github/actions/build-billing-plugin
         if: steps.check.outputs.built == 'true'
 
+      - name: Warn while all modes are open for testing
+        if: steps.check.outputs.built == 'true'
+        run: |
+          if grep -q '^const OPEN_FOR_TESTING := true' scripts/autoload/Subscription.gd; then
+            echo "::warning::OPEN_FOR_TESTING = true: все режимы открыты без подписки. Этот AAB только для теста, не для Production."
+          fi
+
       - name: Export signed release AAB
         if: steps.check.outputs.built == 'true'
         run: |
