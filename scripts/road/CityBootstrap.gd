@@ -153,6 +153,16 @@ func _build_almaty_city_network() -> void:
 	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(step * 0.5, 0.0, step * 1.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.SOVIET_MICRODISTRICT, 90.0)
 	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 1.5, 0.0, step * 1.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.MODERN_BUSINESS_ALMATY, 270.0)
 	AlmatyArchitectureFactory.build_distant_skyline(self, Vector3(40.0, 0.0, 20.0))
+	# v8.6: улицы-кварталы там, где раньше дорога выходила в пустое поле (север за ул. Гоголя, восток за пр. Достык)
+	CityDetailFactory.build_street_row(self, Vector3(-142.5, 0.0, -126.0), 72.0, 40.0, 0.0, 11)
+	CityDetailFactory.build_street_row(self, Vector3(-49.0, 0.0, -126.0), 74.0, 40.0, 0.0, 12)
+	CityDetailFactory.build_street_row(self, Vector3(49.0, 0.0, -126.0), 74.0, 40.0, 0.0, 13)
+	CityDetailFactory.build_street_row(self, Vector3(131.0, 0.0, -126.0), 52.0, 40.0, 0.0, 14)
+	CityDetailFactory.build_street_row(self, Vector3(131.0, 0.0, -47.5), 76.0, 52.0, -90.0, 15)
+	CityDetailFactory.build_street_row(self, Vector3(131.0, 0.0, 47.5), 76.0, 52.0, -90.0, 16)
+	# Ограда по краю карты и тупик в конце проспекта у вокзала — дальше ехать некуда, а не «обрыв»
+	CityDetailFactory.perimeter_fence(self, Vector2(-196.0, -252.0), Vector2(294.0, 286.0))
+	CityDetailFactory.dead_end_barrier(self, Vector3(0.0, 0.0, -229.5), 28.0, 0.0)
 
 	# 3. Улицы Алматы
 	var r_abylai_1 := RoadTileGenerator.build_straight_road(self, "AbylaiKhan_1", "пр. Абылай хана", Vector3(-step, 0, step * 0.5), 0.0, 80.0, false, 60.0, StopLineTrigger.ControlType.STOP_SIGN)

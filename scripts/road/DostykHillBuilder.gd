@@ -80,6 +80,33 @@ static func build_dostyk_hill_route(parent: Node3D, start_origin: Vector3, instr
 	sz_col.shape = sz_box
 	summit_zone.add_child(sz_col)
 
+	# v8.6: подъём стоит на насыпи (без обрыва) и огорожен отбойником — съехать вниз нельзя
+	var z0 := start_origin.z
+	var z1 := end_1.z
+	var z2 := z1 + mid_len
+	var z3 := end_2.z
+	var z4 := z3 + 30.0
+	var half := LANE_WIDTH * 2.0
+	var profile := [
+		[z0, 0.0, half], [z1, end_1.y - start_origin.y, half], [z2, end_1.y - start_origin.y, half],
+		[z3 - 0.01, end_2.y - start_origin.y, half], [z3, end_2.y - start_origin.y, 15.0], [z4, end_2.y - start_origin.y, 15.0]
+	]
+	var wall_z := start_origin.z + 82.0  # квартал у подножия
+	_build_embankment(root, start_origin, profile, wall_z)
+	var rail_x := half + 2.6
+	var y_base := start_origin.y
+	for side in [-1.0, 1.0]:
+		var cx := start_origin.x
+		rail_x = half + (1.25 if side < 0.0 else 2.6)
+		# Вдоль нижнего подъёма, площадки и верхнего подъёма
+		_guardrail(root, Vector3(cx + side * rail_x, y_base + 6.0 * tan(deg_to_rad(pitch_1)), z0 + 6.0), Vector3(cx + side * rail_x, end_1.y, z1))
+		_guardrail(root, Vector3(cx + side * rail_x, end_1.y, z1), Vector3(cx + side * rail_x, end_1.y, z2))
+		_guardrail(root, Vector3(cx + side * rail_x, end_1.y, z2), Vector3(cx + side * rail_x, end_2.y, z3))
+		# Смотровая площадка: ближний край, бока
+		_guardrail(root, Vector3(cx + side * rail_x, end_2.y, z3), Vector3(cx + side * 17.6, end_2.y, z3))
+		_guardrail(root, Vector3(cx + side * 17.6, end_2.y, z3), Vector3(cx + side * 17.6, end_2.y, z4 + 2.6))
+	_guardrail(root, Vector3(start_origin.x - 17.6, end_2.y, z4 + 2.6), Vector3(start_origin.x + 17.6, end_2.y, z4 + 2.6))
+
 	# Соединяем сплайны подъема
 	(seg_1["left"] as LanePath).next_lanes.assign([seg_2["left"]])
 	(seg_1["right"] as LanePath).next_lanes.assign([seg_2["right"]])
@@ -214,6 +241,170 @@ static func _build_sloped_road_segment(
 		"stop_line": stop_trigger,
 		"lamp": lamp_mesh
 	}
+
+# Насыпь под подъёмом: ровная обочина 3 м за бордюром и пологий травяной откос до земли.
+# profile: [[z, высота над стартом, полуширина дороги], ...] в мировых координатах.
+const EMB_SHOULDER := 3.0
+const EMB_SLOPE := 0.55  # уклон откоса (≈29°)
+
+static func _profile_at(profile: Array, z: float) -> Vector2:
+	if z <= profile[0][0]:
+		return Vector2(profile[0][1], profile[0][2])
+	for i in range(profile.size() - 1):
+		var a: Array = profile[i]
+		var b: Array = profile[i + 1]
+		if z <= b[0]:
+			var t := (z - float(a[0])) / maxf(0.001, float(b[0]) - float(a[0]))
+			return Vector2(lerpf(a[1], b[1], t), float(a[2]) if t < 1.0 else float(b[2]))
+	var last: Array = profile[profile.size() - 1]
+	return Vector2(last[1], last[2])
+
+# С запада к подъёму вплотную примыкает квартал: там вместо откоса — подпорная стенка
+const WEST_SHOULDER := 1.4
+
+static func _emb_height(profile: Array, x: float, z: float, wall_z: float = -INF) -> float:
+	var z_end: float = profile[profile.size() - 1][0]
+	var p := _profile_at(profile, minf(z, z_end))
+	var top := p.x
+	var hw := p.y
+	var ax := absf(x)
+	var h: float
+	if z > z_end:
+		# за дальним краем площадки — откос вниз
+		top -= maxf(0.0, z - z_end - EMB_SHOULDER) * EMB_SLOPE
+		h = top - maxf(0.0, ax - hw - EMB_SHOULDER) * EMB_SLOPE
+	elif ax < hw:
+		h = top - 0.35  # под асфальтом
+	elif x < 0.0 and z < wall_z:
+		h = top if ax <= hw + WEST_SHOULDER + 0.01 else -0.2
+	else:
+		h = top - maxf(0.0, ax - hw - EMB_SHOULDER) * EMB_SLOPE
+	return maxf(h, -0.2)
+
+static func _build_embankment(parent: Node3D, origin: Vector3, profile: Array, wall_z: float = -INF) -> void:
+	var max_top := 0.0
+	for p in profile:
+		max_top = maxf(max_top, float(p[1]))
+	var span_x := 15.0 + EMB_SHOULDER + max_top / EMB_SLOPE + 2.0
+	var z_a: float = profile[0][0]
+	var z_b: float = float(profile[profile.size() - 1][0]) + EMB_SHOULDER + max_top / EMB_SLOPE + 2.0
+	var step := 1.0
+	var nx := int(ceil(span_x * 2.0 / step)) + 1
+	var nz := int(ceil((z_b - z_a) / step)) + 1
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var verts: Array[Vector3] = []
+	for iz in range(nz):
+		var z := z_a + float(iz) * step
+		for ix in range(nx):
+			var x := -span_x + float(ix) * step
+			verts.append(Vector3(origin.x + x, origin.y + _emb_height(profile, x, z, wall_z), z))
+	for iz in range(nz - 1):
+		for ix in range(nx - 1):
+			var i0 := iz * nx + ix
+			var i1 := i0 + 1
+			var i2 := i0 + nx
+			var i3 := i2 + 1
+			for idx in [i0, i1, i2, i1, i3, i2]:
+				var v: Vector3 = verts[idx]
+				st.set_uv(Vector2(v.x, v.z) * 0.25)
+				st.add_vertex(v)
+	st.generate_normals()
+	var mesh := st.commit()
+	var mi := MeshInstance3D.new()
+	mi.name = "DostykEmbankment"
+	mi.mesh = mesh
+	var col := AlmatyArchitectureFactory._season_ground_color()
+	mi.material_override = VisualMaterials.grass(col.darkened(0.05))
+	parent.add_child(mi)
+	var sb := StaticBody3D.new()
+	sb.name = "DostykEmbankmentCollision"
+	var cs := CollisionShape3D.new()
+	cs.shape = mesh.create_trimesh_shape()
+	sb.add_child(cs)
+	parent.add_child(sb)
+
+	# Бетонная подпорная стенка с западной стороны
+	if wall_z > z_a:
+		var ws := SurfaceTool.new()
+		ws.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var z := z_a
+		while z < wall_z:
+			var z_n := minf(z + 2.0, wall_z)
+			var pa := _profile_at(profile, z)
+			var pb := _profile_at(profile, z_n)
+			var xa := origin.x - (pa.y + WEST_SHOULDER + 1.0)
+			var xb := origin.x - (pb.y + WEST_SHOULDER + 1.0)
+			var a0 := Vector3(xa, origin.y - 0.2, z)
+			var a1 := Vector3(xa, origin.y + pa.x + 0.15, z)
+			var b0 := Vector3(xb, origin.y - 0.2, z_n)
+			var b1 := Vector3(xb, origin.y + pb.x + 0.15, z_n)
+			for v in [a0, a1, b0, a1, b1, b0]:
+				ws.set_uv(Vector2(v.z, v.y) * 0.3)
+				ws.add_vertex(v)
+			z = z_n
+		ws.generate_normals()
+		var wall := MeshInstance3D.new()
+		wall.name = "DostykRetainingWall"
+		wall.mesh = ws.commit()
+		var wm := VisualMaterials.concrete(Color(0.66, 0.66, 0.64))
+		wm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		wall.material_override = wm
+		parent.add_child(wall)
+
+# Металлический дорожный отбойник (как на трассах РК): столбики + двойная волна
+static func _guardrail(parent: Node3D, a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	var length := d.length()
+	if length < 0.5:
+		return
+	var body := StaticBody3D.new()
+	body.add_to_group("curbs")
+	body.position = (a + b) * 0.5
+	parent.add_child(body)
+	body.look_at_from_position(body.position, b, Vector3.UP)
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.35, 1.2, length)
+	cs.shape = box
+	cs.position.y = 0.45
+	body.add_child(cs)
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.74, 0.77, 0.80)
+	steel.metallic = 0.6
+	steel.roughness = 0.35
+	var rail := MeshInstance3D.new()
+	var rm := BoxMesh.new()
+	rm.size = Vector3(0.06, 0.34, length)
+	rm.material = steel
+	rail.mesh = rm
+	rail.position.y = 0.62
+	body.add_child(rail)
+	var post_m := StandardMaterial3D.new()
+	post_m.albedo_color = Color(0.32, 0.34, 0.36)
+	var n := int(length / 2.5) + 1
+	for i in range(n + 1):
+		var t := -length * 0.5 + length * float(i) / float(n)
+		var post := MeshInstance3D.new()
+		var pm := BoxMesh.new()
+		pm.size = Vector3(0.12, 0.95, 0.12)
+		pm.material = post_m
+		post.mesh = pm
+		post.position = Vector3(0.1, 0.2, t)
+		body.add_child(post)
+		if i % 2 == 0:
+			var refl := MeshInstance3D.new()
+			var fm := BoxMesh.new()
+			fm.size = Vector3(0.02, 0.08, 0.12)
+			var rmat := StandardMaterial3D.new()
+			rmat.albedo_color = Color(1.0, 0.35, 0.1)
+			rmat.emission_enabled = true
+			rmat.emission = Color(1.0, 0.35, 0.1)
+			rmat.emission_energy_multiplier = 0.8
+			fm.material = rmat
+			refl.mesh = fm
+			refl.position = Vector3(-0.04, 0.62, t)
+			body.add_child(refl)
 
 static func _build_flat_platform(parent: Node3D, pname: String, center: Vector3, width: float, length: float) -> void:
 	var sb := StaticBody3D.new()

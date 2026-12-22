@@ -575,6 +575,8 @@ func _on_violation_recorded(code: String, article: String, description: String, 
 
 	if GameSettings.theory_quiz_on_violation and PddManager.is_exam_active \
 			and GameSettings.current_mode != GameSettings.GameMode.BEGINNER_TUTORIAL \
+			and GameSettings.current_mode != GameSettings.GameMode.FREE_DRIVE \
+			and code != "CURB_HIT" \
 			and points < TrafficViolation.Severity.CRITICAL and theory_quiz_panel:
 		# Раньше тест всплывал сразу и машина замирала посреди дороги. Теперь — после остановки.
 		_pending_quiz_code = code
@@ -647,7 +649,7 @@ func _update_diagnostics_overlay() -> void:
 	var rad_txt := ("%.1f м (%.1f с)" % [car.front_obstacle_dist_m, car.front_headway_sec]) if (car and car.front_obstacle_dist_m < 28.0) else "Свободно (>28 м)"
 	var npc_cnt := get_tree().get_nodes_in_group("pedestrians").size()
 	var bot_cnt := get_tree().get_nodes_in_group("traffic").size()
-	diagnostics_label.text = "[F3] ДИАГНОСТИКА v8.5.0\nFPS: %d (%.1f мс) | Сцепление: %.2f | ABS: %s\nКоорд: X=%.1f Y=%.1f Z=%.1f\nРадар дистанции: %s\nНПС: %d | Трафик: %d | Штрафы: %s" % [
+	diagnostics_label.text = "[F3] ДИАГНОСТИКА v8.6.0\nFPS: %d (%.1f мс) | Сцепление: %.2f | ABS: %s\nКоорд: X=%.1f Y=%.1f Z=%.1f\nРадар дистанции: %s\nНПС: %d | Трафик: %d | Штрафы: %s" % [
 		fps, frame_ms, slip, ("ВКЛ" if GameSettings.abs_enabled else "ВЫКЛ"),
 		pos.x, pos.y, pos.z, rad_txt, npc_cnt, bot_cnt,
 		FineCalculatorKZ.format_kzt(PddManager.total_fine_kzt)
