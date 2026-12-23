@@ -30,6 +30,15 @@ var _lc_timer: float = 0.0
 var _lc_cooldown: float = 2.0
 var _blocked_patience: float = 0.0
 var _blink_accum: float = 0.0
+# v8.8.2: игрок впереди — тормозим заранее, сигналим и объезжаем, а не таранить
+var _blocked_by_player_time: float = 0.0
+var _horn_cooldown: float = 0.0
+var _bypass_phase: int = 0 # 0 нет, 1 уходим влево, 2 едем мимо, 3 возвращаемся
+var _bypass_t: float = 0.0
+var _bypass_end_progress: float = 0.0
+const BYPASS_SHIFT_M := -3.4 # влево (по ходу движения) — объезд по встречной, как в жизни
+const PLAYER_SCAN_RANGE_M := 26.0
+const PLAYER_SCAN_HALF_WIDTH_M := 2.1
 
 func _ready() -> void:
 	loop = false
@@ -57,6 +66,15 @@ func _physics_process(delta: float) -> void:
 	var target_speed_ms := base_target_ms
 
 	var sense := _scan_ahead()
+	_update_player_horn(delta, sense)
+	if _bypass_phase != 0:
+		_process_bypass(delta, sense, base_target_ms)
+		return
+	if _blocked_by_player_time > 3.2 and _lc_state == LaneChangeState.NONE and _can_start_bypass(lane):
+		_bypass_phase = 1
+		_bypass_t = 0.0
+		_bypass_end_progress = lane.curve.get_closest_offset(lane.to_local(PddManager.player_node.global_position)) + 8.0
+		return
 	if sense["stop_for_signal"]:
 		target_speed_ms = 0.0
 		_blocked_patience = 0.0
@@ -65,8 +83,13 @@ func _physics_process(delta: float) -> void:
 	elif sense["obstacle_ahead"]:
 		var lead_speed: float = sense["lead_speed_ms"]
 		var dist_m: float = sense["distance_m"]
-		if dist_m < 6.5 or lead_speed < 0.8:
+		if dist_m < 4.5:
 			target_speed_ms = 0.0
+		elif lead_speed < 0.8:
+			# к стоящей машине подкатываемся плавно и встаём в 4–5 м за ней, а не за 20 м
+			target_speed_ms = minf(base_target_ms, sqrt(2.0 * 3.5 * maxf(0.0, dist_m - 4.5)))
+		elif dist_m < 6.5:
+			target_speed_ms = minf(lead_speed * 0.8, base_target_ms)
 		else:
 			target_speed_ms = minf(base_target_ms, lead_speed * 0.92)
 
@@ -74,6 +97,8 @@ func _physics_process(delta: float) -> void:
 		if sense["can_overtake"] and GameSettings.enable_dynamic_overtaking and _lc_state == LaneChangeState.NONE and _lc_cooldown <= 0.0:
 			_blocked_patience += delta
 			var patience_threshold := 0.35 if sense["is_roadworks"] else 1.15
+			if sense.get("is_player", false) and float(sense["lead_speed_ms"]) < 2.0:
+				patience_threshold = 1.6 # стоящего ученика объезжаем, но не сразу — сначала сигналим
 			if _blocked_patience >= patience_threshold:
 				_try_initiate_lane_change(lane)
 	else:
@@ -150,12 +175,18 @@ func _is_target_lane_clear(target_lane: LanePath) -> bool:
 	# 1. Проверяем дистанцию до игрока (безопасный интервал 16 м сзади и 18 м спереди)
 	var player := PddManager.player_node as Node3D
 	if player and is_instance_valid(player):
-		if player.global_position.distance_to(target_world) < 17.5:
+		# Игрок мешает, только если он сам на целевой полосе (раньше учитывался и игрок на нашей полосе,
+		# поэтому за стоящей машиной ученика бот не перестраивался никогда и упирался в неё)
+		var p_local := target_lane.to_local(player.global_position)
+		var p_on_lane := target_lane.to_global(target_lane.curve.sample_baked(target_lane.curve.get_closest_offset(p_local)))
+		var player_in_target := Vector2(player.global_position.x - p_on_lane.x, player.global_position.z - p_on_lane.z).length() < 2.4
+		if player_in_target and player.global_position.distance_to(target_world) < 17.5:
 			return false
 
 	# 2. Проверяем других ботов трафика на целевой полосе
 	for node in get_tree().get_nodes_in_group("traffic"):
-		if node == self or not (node is Node3D):
+		# свой же кузов (StaticBody3D в группе traffic) — не помеха; раньше из-за него перестроение не срабатывало никогда
+		if node == self or is_ancestor_of(node) or not (node is Node3D):
 			continue
 		var other := node as Node3D
 		if other.global_position.distance_to(target_world) < 15.0:
@@ -232,13 +263,26 @@ func _update_emergency_siren(delta: float) -> void:
 					)
 
 func _scan_ahead() -> Dictionary:
+	var ray := _scan_ray()
+	var pl := {}
+	_scan_player(pl)
+	if pl.is_empty() or ray["stop_for_signal"]:
+		return ray
+	if ray["obstacle_ahead"] and float(ray["distance_m"]) <= float(pl["distance_m"]):
+		return ray
+	for k in pl.keys():
+		ray[k] = pl[k]
+	return ray
+
+func _scan_ray() -> Dictionary:
 	var result := {
 		"stop_for_signal": false,
 		"obstacle_ahead": false,
 		"can_overtake": false,
 		"is_roadworks": false,
 		"lead_speed_ms": 0.0,
-		"distance_m": 99.0
+		"distance_m": 99.0,
+		"is_player": false
 	}
 	if not sensor_ray or not sensor_ray.is_colliding():
 		return result
@@ -269,6 +313,7 @@ func _scan_ahead() -> Dictionary:
 		if collider is PlayerCarController:
 			result["obstacle_ahead"] = true
 			result["can_overtake"] = true
+			result["is_player"] = true
 			result["lead_speed_ms"] = (collider.telemetry.speed_kmh / 3.6) if collider.telemetry else 0.0
 			return result
 
@@ -281,3 +326,107 @@ func _scan_ahead() -> Dictionary:
 			return result
 
 	return result
+
+# Машину ученика ищем не одним лучом по центру, а по всей ширине полосы впереди: луч проходил мимо,
+# если ученик стоял чуть сбоку или на повороте, и бот въезжал в него сзади.
+func _scan_player(result: Dictionary) -> void:
+	var player := PddManager.player_node as Node3D
+	if not player or not is_instance_valid(player):
+		return
+	var fwd := -global_transform.basis.z.normalized()
+	var right := global_transform.basis.x.normalized()
+	var rel := player.global_position - global_position
+	var ahead := rel.dot(fwd)
+	if ahead < 0.5 or ahead > PLAYER_SCAN_RANGE_M or absf(rel.y) > 3.0:
+		return
+	if absf(rel.dot(right)) > PLAYER_SCAN_HALF_WIDTH_M:
+		return
+	var gap := maxf(0.0, ahead - 4.6) # от нашего бампера до заднего бампера ученика
+	var pv := Vector3.ZERO
+	if player is RigidBody3D:
+		pv = (player as RigidBody3D).linear_velocity
+	result["obstacle_ahead"] = true
+	result["can_overtake"] = true
+	result["is_player"] = true
+	result["distance_m"] = gap
+	result["lead_speed_ms"] = maxf(0.0, pv.dot(fwd))
+
+func _update_player_horn(delta: float, sense: Dictionary) -> void:
+	if _horn_cooldown > 0.0:
+		_horn_cooldown -= delta
+	if sense["is_player"] and _current_speed_ms < 1.0 and float(sense["lead_speed_ms"]) < 0.5 and not sense["stop_for_signal"]:
+		_blocked_by_player_time += delta
+	else:
+		_blocked_by_player_time = 0.0
+		return
+	# У стоп-линии (конец полосы) ученик стоит законно, например на красный — не сигналим
+	var lane := get_parent() as LanePath
+	if lane and lane.curve and lane.curve.get_baked_length() - progress - float(sense["distance_m"]) < 32.0:
+		return
+	# Стоим за учеником без причины 2.5 с — коротко сигналим, потом не чаще раза в 6 с
+	if _blocked_by_player_time > 2.5 and _horn_cooldown <= 0.0:
+		_horn_cooldown = 6.0
+		if AudioVoiceManager:
+			AudioVoiceManager.play_car_horn()
+
+# v8.8.2: объезд стоящей машины ученика по соседней (в т.ч. встречной) полосе, когда перестроиться некуда
+func _can_start_bypass(lane: LanePath) -> bool:
+	var player := PddManager.player_node as Node3D
+	if not player or not is_instance_valid(player):
+		return false
+	var lane_len := lane.curve.get_baked_length()
+	var player_off := lane.curve.get_closest_offset(lane.to_local(player.global_position))
+	if lane_len - player_off < 22.0 or progress < 3.0:
+		return false # у перекрёстка не объезжаем
+	# Свободен ли «коридор» слева: от 8 м сзади до 35 м вперёд по соседней полосе
+	var fwd := -global_transform.basis.z.normalized()
+	var left := -global_transform.basis.x.normalized()
+	var shift := absf(BYPASS_SHIFT_M)
+	for node in get_tree().get_nodes_in_group("traffic"):
+		if node == self or is_ancestor_of(node) or not (node is Node3D):
+			continue
+		var rel := (node as Node3D).global_position - global_position
+		var a := rel.dot(fwd)
+		if a > -8.0 and a < 35.0 and absf(rel.dot(left) - shift) < 2.6:
+			return false
+	for node in get_tree().get_nodes_in_group("pedestrians"):
+		if not (node is Node3D):
+			continue
+		var relp := (node as Node3D).global_position - global_position
+		var ap := relp.dot(fwd)
+		if ap > -2.0 and ap < 20.0 and absf(relp.dot(left) - shift) < 3.0:
+			return false
+	return true
+
+func _process_bypass(delta: float, sense: Dictionary, base_target_ms: float) -> void:
+	_blink_accum += delta
+	var blink_on := fmod(_blink_accum, 0.55) < 0.28
+	if left_blinker_node: left_blinker_node.visible = _bypass_phase == 1 and blink_on
+	if right_blinker_node: right_blinker_node.visible = _bypass_phase == 3 and blink_on
+	var target := minf(base_target_ms, 6.0)
+	if sense["stop_for_signal"] or (sense["obstacle_ahead"] and not sense["is_player"] and float(sense["distance_m"]) < 5.0):
+		target = 0.0
+	match _bypass_phase:
+		1:
+			_bypass_t = minf(1.0, _bypass_t + delta / 1.6)
+			if _bypass_t >= 1.0:
+				_bypass_phase = 2
+		2:
+			if progress >= _bypass_end_progress:
+				_bypass_phase = 3
+		3:
+			_bypass_t = maxf(0.0, _bypass_t - delta / 1.6)
+	var k := _bypass_t * _bypass_t * (3.0 - 2.0 * _bypass_t)
+	h_offset = BYPASS_SHIFT_M * k
+	if _bypass_phase == 3 and _bypass_t <= 0.0:
+		_bypass_phase = 0
+		h_offset = 0.0
+		_blocked_by_player_time = 0.0
+		if left_blinker_node: left_blinker_node.visible = false
+		if right_blinker_node: right_blinker_node.visible = false
+	var rate := acceleration if target > _current_speed_ms else braking
+	_current_speed_ms = move_toward(_current_speed_ms, target, rate * delta)
+	if brake_light_material:
+		brake_light_material.emission_energy_multiplier = 4.2 if target < _current_speed_ms - 0.5 else (1.8 if GameSettings.is_dark_time() else 0.6)
+	var lane := get_parent() as LanePath
+	progress = minf(progress + _current_speed_ms * delta, lane.curve.get_baked_length() - 0.5) if lane and lane.curve else progress + _current_speed_ms * delta
