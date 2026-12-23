@@ -17,6 +17,8 @@ extends CharacterBody3D
 
 var left_leg: Node3D
 var right_leg: Node3D
+var left_knee: Node3D
+var right_knee: Node3D
 var left_arm: Node3D
 var right_arm: Node3D
 var body_root: Node3D
@@ -316,6 +318,9 @@ func _animate_walk(delta: float) -> void:
 	if not is_wheeled:
 		if left_leg: left_leg.rotation.x = swing
 		if right_leg: right_leg.rotation.x = -swing
+		# колено сгибается, пока нога переносится вперёд
+		if left_knee: left_knee.rotation.x = -maxf(0.0, cos(_walk_cycle)) * 0.75 - 0.05
+		if right_knee: right_knee.rotation.x = -maxf(0.0, -cos(_walk_cycle)) * 0.75 - 0.05
 		if left_arm: left_arm.rotation.x = -swing * 0.7
 		if right_arm: right_arm.rotation.x = swing * 0.7
 
@@ -330,6 +335,8 @@ func _animate_walk(delta: float) -> void:
 func _animate_idle(delta: float) -> void:
 	if left_leg: left_leg.rotation.x = move_toward(left_leg.rotation.x, 0.0, 4.0 * delta)
 	if right_leg: right_leg.rotation.x = move_toward(right_leg.rotation.x, 0.0, 4.0 * delta)
+	if left_knee: left_knee.rotation.x = move_toward(left_knee.rotation.x, 0.0, 4.0 * delta)
+	if right_knee: right_knee.rotation.x = move_toward(right_knee.rotation.x, 0.0, 4.0 * delta)
 	if left_arm: left_arm.rotation.x = move_toward(left_arm.rotation.x, 0.0, 4.0 * delta)
 	if right_arm: right_arm.rotation.x = move_toward(right_arm.rotation.x, 0.0, 4.0 * delta)
 	if body_root and not is_wheeled and not is_quadruped:
