@@ -26,6 +26,7 @@ var _editing_route_id: String = ""
 var _editing_steps: Array[int] = []
 
 func _ready() -> void:
+	ScreenLayout.stack_columns(self)
 	routes_list.item_selected.connect(_on_route_selected)
 	new_route_btn.pressed.connect(_on_new_route)
 	delete_route_btn.pressed.connect(_on_delete_route)

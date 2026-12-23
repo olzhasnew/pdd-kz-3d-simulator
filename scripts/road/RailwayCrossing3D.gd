@@ -42,6 +42,7 @@ func _ready() -> void:
 	_build_railway_geometry()
 	_build_ktz_train()
 	_build_triggers()
+	StaticMeshMerger.merge_levels(self) # 230 деталей переезда и поезда → десяток сеток
 
 	# В режиме тренировки Ж/Д переезда начинаем с короткого открытого окна (1.8 сек), чтобы сразу увидеть закрытие и поезд КТЖ!
 	if GameSettings.current_mode == GameSettings.GameMode.RAILWAY_DRILL:
@@ -299,7 +300,7 @@ func _build_railway_geometry() -> void:
 
 	# Предупреждающие знаки 1.1 «Переезд со шлагбаумом» за 35 м до переезда
 	RoadSignFactory.spawn_sign(self, Vector3(8.6, 0.0, 34.0), RoadSignFactory.SignType.RAILWAY_BARRIER_1_1)
-	RoadSignFactory.spawn_sign(self, Vector3(-8.6, 0.0, -34.0), RoadSignFactory.SignType.RAILWAY_BARRIER_1_1)
+	RoadSignFactory.spawn_sign(self, Vector3(-8.6, 0.0, -34.0), RoadSignFactory.SignType.RAILWAY_BARRIER_1_1, false, 180.0)
 
 func _build_barrier_and_signal(base_pos: Vector3, yaw_deg: float, _side_sign: float) -> Node3D:
 	var holder := Node3D.new()
@@ -334,12 +335,15 @@ func _build_barrier_and_signal(base_pos: Vector3, yaw_deg: float, _side_sign: fl
 
 	# Верхняя лампа — БЕЛО-ЛУННЫЙ мигающий сигнал (Раздел 5, п. 31 ПДД РК)!
 	var lunar_m := _mat(Color(0.25, 0.28, 0.30), 0.2)
+	lunar_m.emission_enabled = true # цвет лампы меняется на ходу: слияние сеток не должно подменить материал
 	_cyl(holder, Vector3(pole_x, 3.65, 0.92), 0.17, 0.17, 0.08, lunar_m, Vector3(90.0, 0, 0))
 	_lunar_mats.append(lunar_m)
 
 	# Нижние 2 лампы — попеременно мигающие КРАСНЫЕ сигналы!
 	var red_l_m := _mat(Color(0.28, 0.08, 0.08), 0.2)
 	var red_r_m := _mat(Color(0.28, 0.08, 0.08), 0.2)
+	red_l_m.emission_enabled = true
+	red_r_m.emission_enabled = true
 	_cyl(holder, Vector3(pole_x - 0.30, 2.95, 0.92), 0.17, 0.17, 0.08, red_l_m, Vector3(90.0, 0, 0))
 	_cyl(holder, Vector3(pole_x + 0.30, 2.95, 0.92), 0.17, 0.17, 0.08, red_r_m, Vector3(90.0, 0, 0))
 	_red_left_mats.append(red_l_m)

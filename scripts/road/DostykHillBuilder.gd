@@ -65,7 +65,7 @@ static func build_dostyk_hill_route(parent: Node3D, start_origin: Vector3, instr
 	# 4. Верхняя смотровая / разворотная площадка «Медеу» (30 x 30 м)
 	var top_center := end_2 + Vector3(0.0, 0.0, 15.0)
 	_build_flat_platform(root, "Medeu_Summit_Turnaround", top_center, 30.0, 30.0)
-	RoadSignFactory.spawn_sign(root, top_center + Vector3(-12.0, 0.0, 0.0), RoadSignFactory.SignType.ROUNDABOUT_4_3)
+	RoadSignFactory.spawn_sign(root, top_center + Vector3(-12.0, 0.0, 0.0), RoadSignFactory.SignType.ROUNDABOUT_4_3, false, 180.0)
 
 	# Финишный триггер прохождения подъема пр. Достык
 	var summit_zone := ParkingBoxTrigger.new()
@@ -116,7 +116,7 @@ static func build_dostyk_hill_route(parent: Node3D, start_origin: Vector3, instr
 		"seg_1": seg_1,
 		"seg_2": seg_2,
 		"stop_line": seg_1["stop_line"],
-		"lamp": seg_1["lamp"]
+		"signal": seg_1["signal"]
 	}
 
 static func _build_sloped_road_segment(
@@ -216,10 +216,10 @@ static func _build_sloped_road_segment(
 	left_up.parallel_lanes = [right_up]
 
 	# Знак крутого подъема (1.14) и Bus Lane на старте подъема
-	RoadSignFactory.spawn_sign(ramp, Vector3(-total_width * 0.5 - 0.9, 0.0, 6.0), RoadSignFactory.SignType.STEEP_HILL_1_14)
+	RoadSignFactory.spawn_sign(ramp, Vector3(-total_width * 0.5 - 0.9, 0.0, 6.0), RoadSignFactory.SignType.STEEP_HILL_1_14, false, 180.0)
 
 	var stop_trigger: StopLineTrigger = null
-	var lamp_mesh: MeshInstance3D = null
+	var signal_node: TrafficSignal3D = null
 	if with_traffic_light:
 		var stop_z := length - 4.0
 		_line(ramp, Vector3(-LANE_WIDTH, 0.02, stop_z), LANE_WIDTH * 2.0, 0.45, Color.WHITE)
@@ -231,7 +231,7 @@ static func _build_sloped_road_segment(
 		st_box.size = Vector3(LANE_WIDTH * 2.0, 1.8, 0.7)
 		st_col.shape = st_box
 		stop_trigger.add_child(st_col)
-		lamp_mesh = RoadTileGenerator.create_traffic_light_pole(ramp, Vector3(-total_width * 0.5 - 0.85, 0.0, stop_z))
+		signal_node = TrafficSignal3D.create(ramp, Vector3(-total_width * 0.5 - 1.2, 0.0, stop_z), 180.0, 0.0, 0.0)
 
 	return {
 		"root": ramp,
@@ -239,7 +239,7 @@ static func _build_sloped_road_segment(
 		"left": left_up,
 		"oncoming": [down_1, down_2],
 		"stop_line": stop_trigger,
-		"lamp": lamp_mesh
+		"signal": signal_node
 	}
 
 # Насыпь под подъёмом: ровная обочина 3 м за бордюром и пологий травяной откос до земли.

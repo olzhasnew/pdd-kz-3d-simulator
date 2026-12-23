@@ -556,6 +556,11 @@ func _auto_reverse_pedals(up: float, down: float) -> Vector2:
 	# На R педали меняются местами: «вниз» — газ назад, «вверх» — тормоз
 	return Vector2(down, up)
 
+# Управление пальцем: «вперёд» всегда везёт вперёд, даже если R включили кнопкой R/D
+func use_direction_pedals() -> void:
+	if transmission == TransmissionType.AUTOMATIC and current_gear == -1:
+		_pedal_reverse = true
+
 func _check_out_of_bounds(delta: float) -> void:
 	var pos := global_position
 	var upright := global_transform.basis.y.y

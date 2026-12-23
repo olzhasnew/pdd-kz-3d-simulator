@@ -179,33 +179,41 @@ func _build_officer_mesh() -> void:
 		white_m.emission = Color.WHITE
 		white_m.emission_energy_multiplier = 2.4
 
-	# Ноги, торс в форме полиции РК + светоотражающий жилет, голова и фуражка
-	_box(_body_pivot, Vector3(-0.12, 0.44, 0), Vector3(0.17, 0.88, 0.18), uniform_dark)
-	_box(_body_pivot, Vector3(0.12, 0.44, 0), Vector3(0.17, 0.88, 0.18), uniform_dark)
-	_box(_body_pivot, Vector3(0, 1.20, 0), Vector3(0.48, 0.66, 0.28), vest_neon)
-	# Белые отражающие полосы на груди и спине
-	_box(_body_pivot, Vector3(0, 1.12, 0), Vector3(0.50, 0.09, 0.30), white_m)
-	_box(_body_pivot, Vector3(0, 1.32, 0), Vector3(0.50, 0.07, 0.30), white_m)
+	# Фигура строится теми же деталями, что и пешеходы; лицо у них в −Z, у регулировщика грудь в +Z
+	var fig := Node3D.new()
+	fig.rotation_degrees.y = 180.0
+	_body_pivot.add_child(fig)
+	var P := PedestrianFactory
+	for x in [-0.095, 0.095]:
+		P._build_leg(fig, x, uniform_dark, uniform_dark, black_m, false)
+	P._sphere(fig, Vector3(0, 0.90, 0), 0.175, uniform_dark, Vector3(1.05, 0.55, 0.72))
+	# жилет с отражающими полосами, ремень, воротник
+	var sc := Vector3(1.0, 1.0, 0.66)
+	P._cyl(fig, Vector3(0, 1.18, 0), 0.205, 0.180, 0.46, vest_neon, sc)
+	P._sphere(fig, Vector3(0, 1.405, 0), 0.195, vest_neon, Vector3(1.22, 0.40, 0.68))
+	P._cyl(fig, Vector3(0, 1.08, 0), 0.193, 0.189, 0.055, white_m, sc)
+	P._cyl(fig, Vector3(0, 1.26, 0), 0.212, 0.207, 0.055, white_m, sc)
+	for x in [-0.10, 0.10]:
+		P._box(fig, Vector3(x, 1.34, 0), Vector3(0.045, 0.20, 0.29), white_m)
+	P._cyl(fig, Vector3(0, 0.955, 0), 0.186, 0.186, 0.045, black_m, sc)
+	P._cyl(fig, Vector3(0, 1.455, 0), 0.066, 0.085, 0.055, uniform_dark)
+	P._build_head(fig, skin_m, _mat(Color(0.10, 0.07, 0.05)), 26, false, false)
+	P._sphere(fig, Vector3(0, 1.640, 0.045), 0.098, _mat(Color(0.10, 0.07, 0.05)), Vector3(1.0, 1.0, 0.75))
+	P._police_cap(fig)
+	StaticMeshMerger.merge_levels(fig, 160.0)
 
-	# Голова + фуражка с козырьком вперед (+Z, чтобы четко видеть куда смотрит грудь!)
-	_box(_body_pivot, Vector3(0, 1.68, 0), Vector3(0.24, 0.26, 0.24), skin_m)
-	_box(_body_pivot, Vector3(0, 1.84, 0.0), Vector3(0.28, 0.12, 0.28), uniform_dark)
-	_box(_body_pivot, Vector3(0, 1.79, 0.16), Vector3(0.22, 0.04, 0.14), black_m) # Козырек вперед!
-	_box(_body_pivot, Vector3(0, 1.81, 0.14), Vector3(0.07, 0.06, 0.04), ring_m) # Кокарда
-
-	# Левая рука (+X)
+	# Левая рука (+X) и правая рука (−X) с чёрно-белым светящимся жезлом
 	_left_arm_pivot = Node3D.new()
-	_left_arm_pivot.position = Vector3(0.32, 1.46, 0.0)
+	_left_arm_pivot.position = Vector3(0.27, 1.40, 0.0)
 	_body_pivot.add_child(_left_arm_pivot)
-	_box(_left_arm_pivot, Vector3(0, -0.28, 0), Vector3(0.14, 0.56, 0.14), uniform_dark)
-	_box(_left_arm_pivot, Vector3(0, -0.58, 0), Vector3(0.12, 0.12, 0.12), white_m) # Белая перчатка
-
-	# Правая рука (-X) с черно-белым светящимся жезлом регулировщика!
 	_right_arm_pivot = Node3D.new()
-	_right_arm_pivot.position = Vector3(-0.32, 1.46, 0.0)
+	_right_arm_pivot.position = Vector3(-0.27, 1.40, 0.0)
 	_body_pivot.add_child(_right_arm_pivot)
-	_box(_right_arm_pivot, Vector3(0, -0.28, 0), Vector3(0.14, 0.56, 0.14), uniform_dark)
-	_box(_right_arm_pivot, Vector3(0, -0.58, 0), Vector3(0.12, 0.12, 0.12), white_m)
+	for arm in [_left_arm_pivot, _right_arm_pivot]:
+		P._sphere(arm, Vector3.ZERO, 0.066, uniform_dark)
+		P._capsule(arm, Vector3(0, -0.27, 0), 0.054, 0.56, uniform_dark)
+		_cyl(arm, Vector3(0, -0.47, 0), 0.058, 0.058, 0.05, white_m)
+		P._sphere(arm, Vector3(0, -0.60, 0), 0.052, white_m, Vector3(0.75, 1.25, 1.0))
 
 	# Полосатый жезл (5 чередующихся черно-белых сегментов + красный светоотражатель на конце)
 	var red_tip := _mat(Color(1.0, 0.14, 0.12), 0.2)
@@ -216,21 +224,14 @@ func _build_officer_mesh() -> void:
 		var seg_m := white_m if (s % 2 == 0) else black_m
 		_cyl(_right_arm_pivot, Vector3(0, -0.68 - float(s) * 0.11, 0), 0.032, 0.032, 0.11, seg_m)
 	_cyl(_right_arm_pivot, Vector3(0, -1.24, 0), 0.038, 0.038, 0.10, red_tip)
+	for arm in [_left_arm_pivot, _right_arm_pivot]:
+		StaticMeshMerger.merge_direct(arm, 160.0)
 
 static func _mat(c: Color, rough: float = 0.7) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.roughness = rough
 	return m
-
-static func _box(parent: Node3D, pos: Vector3, sz: Vector3, m: Material) -> void:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sz
-	bm.material = m
-	mi.mesh = bm
-	mi.position = pos
-	parent.add_child(mi)
 
 static func _cyl(parent: Node3D, pos: Vector3, r_top: float, r_bot: float, h: float, m: Material) -> void:
 	var mi := MeshInstance3D.new()

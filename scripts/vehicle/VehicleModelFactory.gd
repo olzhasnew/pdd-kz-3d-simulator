@@ -54,7 +54,7 @@ static func apply_car_model(car: PlayerCarController, model: GameSettings.CarMod
 
 # v8.1: Процедурный седан — силуэт из профиля (капот, лобовое, крыша, багажник),
 # арки колёс, глянцевая краска с лаком, стёкла, фары, решётка, зеркала, номера.
-static func build_sedan_body(root: Node3D, body_color: Color, length: float, width: float, school_livery: bool, stripe_color: Color, is_player: bool = true) -> void:
+static func build_sedan_body(root: Node3D, body_color: Color, length: float, width: float, school_livery: bool, stripe_color: Color, is_player: bool = true, shape: String = "sedan", detail: int = 2) -> void:
 	var cabin_group := "exterior_cabin_mesh" if is_player else "traffic_cabin_mesh"
 	var paint := VisualMaterials.car_paint(body_color)
 	var glass := StandardMaterial3D.new()
@@ -62,6 +62,11 @@ static func build_sedan_body(root: Node3D, body_color: Color, length: float, wid
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.metallic = 0.9
 	glass.roughness = 0.04
+	if not is_player:
+		glass.albedo_color = Color(0.05, 0.075, 0.10)
+		glass.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+		glass.metallic = 0.7
+		glass.roughness = 0.08
 	var trim := StandardMaterial3D.new()
 	trim.albedo_color = Color(0.05, 0.05, 0.06)
 	trim.roughness = 0.55
@@ -77,14 +82,25 @@ static func build_sedan_body(root: Node3D, body_color: Color, length: float, wid
 	var wy := 0.2
 
 	# --- Нижний кузов: плавный силуэт (сглаживание Чайкина), скруглённые кромки, арки колёс ---
+	# v8.10: кроме седана есть хэтчбек и кроссовер — тот же способ построения, другой силуэт
+	var hatch := shape != "sedan"
+	var tail_y := 0.92 if hatch else 0.80
+	var tail_z := -2.19 if hatch else -2.235
+	var smooth := 2 if detail > 0 else 1
+	var segs := 4 if detail > 1 else (3 if detail == 1 else 1)
 	var upper := PackedVector2Array([
 		Vector2(2.18 * sx, 0.06), Vector2(2.27 * sx, 0.22), Vector2(2.30 * sx, 0.44),
 		Vector2(2.26 * sx, 0.62), Vector2(2.10 * sx, 0.76), Vector2(1.70 * sx, 0.85),
-		Vector2(1.30 * sx, 0.92), Vector2(1.02 * sx, 0.97), Vector2(-1.58 * sx, 1.00),
-		Vector2(-2.00 * sx, 1.02), Vector2(-2.18 * sx, 1.00), Vector2(-2.27 * sx, 0.86),
-		Vector2(-2.29 * sx, 0.55), Vector2(-2.25 * sx, 0.26), Vector2(-2.18 * sx, 0.08)
-	])
-	var lower := _chaikin(upper, 2)
+		Vector2(1.30 * sx, 0.92), Vector2(1.02 * sx, 0.97)])
+	if hatch:
+		upper.append_array(PackedVector2Array([
+			Vector2(-1.90 * sx, 1.02), Vector2(-2.12 * sx, 1.02), Vector2(-2.22 * sx, 0.88),
+			Vector2(-2.27 * sx, 0.55), Vector2(-2.24 * sx, 0.26), Vector2(-2.18 * sx, 0.08)]))
+	else:
+		upper.append_array(PackedVector2Array([
+			Vector2(-1.58 * sx, 1.00), Vector2(-2.00 * sx, 1.02), Vector2(-2.18 * sx, 1.00),
+			Vector2(-2.27 * sx, 0.86), Vector2(-2.29 * sx, 0.55), Vector2(-2.25 * sx, 0.26), Vector2(-2.18 * sx, 0.08)]))
+	var lower := _chaikin(upper, smooth)
 	_append_arch(lower, -wz, wy, arch_r, 0.07)
 	_append_arch(lower, wz, wy, arch_r, 0.07)
 	var body_w := func(y: float, z: float) -> float:
@@ -97,7 +113,7 @@ static func build_sedan_body(root: Node3D, body_color: Color, length: float, wid
 	# Внутренняя поверхность арок — тёмный подкрылок
 	var in_arch := func(m: Vector2) -> bool:
 		return m.distance_to(Vector2(wz, wy)) < arch_r + 0.015 or m.distance_to(Vector2(-wz, wy)) < arch_r + 0.015
-	var body_mesh := _extrude_profile(lower, body_w, 0.09, 4, in_arch)
+	var body_mesh := _extrude_profile(lower, body_w, 0.09, segs, in_arch)
 	body_mesh.surface_set_material(0, paint)
 	if body_mesh.get_surface_count() > 1:
 		body_mesh.surface_set_material(1, trim)
@@ -112,10 +128,15 @@ static func build_sedan_body(root: Node3D, body_color: Color, length: float, wid
 		Vector2(-0.20 * sx, 1.505), Vector2(-0.72 * sx, 1.48), Vector2(-1.12 * sx, 1.31),
 		Vector2(-1.60 * sx, 0.995)
 	])
-	var gh := _chaikin(gh_raw, 2)
+	if hatch:
+		gh_raw = PackedVector2Array([
+			Vector2(1.04 * sx, 0.975), Vector2(0.62 * sx, 1.24), Vector2(0.28 * sx, 1.45),
+			Vector2(-0.30 * sx, 1.51), Vector2(-1.30 * sx, 1.49), Vector2(-1.82 * sx, 1.40),
+			Vector2(-2.12 * sx, 1.00)])
+	var gh := _chaikin(gh_raw, smooth)
 	var gh_w := func(y: float, _z: float) -> float:
 		return lerpf(hw - 0.07, hw - 0.25, clampf((y - 0.97) / 0.54, 0.0, 1.0))
-	var cabin := _add_mesh(root, "CabinShell", _extrude_profile(gh, gh_w, 0.07, 4), paint)
+	var cabin := _add_mesh(root, "CabinShell", _extrude_profile(gh, gh_w, 0.07, segs), paint)
 	cabin.add_to_group(cabin_group)
 
 	# Лобовое и заднее стекло — полосы по обводу кабины (там, где нормаль смотрит вперёд/назад)
@@ -145,7 +166,7 @@ static func build_sedan_body(root: Node3D, body_color: Color, length: float, wid
 
 	# Молдинг линии окон (хром)
 	for side in [-1.0, 1.0]:
-		var mold := _box_node(root, Vector3(side * (float(gh_w.call(1.03, 0.0)) + 0.012), 1.03, -0.28 * sx), Vector3(0.012, 0.018, 2.3 * sx), chrome)
+		var mold := _box_node(root, Vector3(side * (float(gh_w.call(1.03, 0.0)) + 0.012), 1.03, (-0.50 if hatch else -0.28) * sx), Vector3(0.012, 0.018, (2.7 if hatch else 2.3) * sx), chrome)
 		mold.add_to_group(cabin_group)
 
 	# --- Фары, решётка, бамперы ---
@@ -170,7 +191,7 @@ static func build_sedan_body(root: Node3D, body_color: Color, length: float, wid
 		var hl := _box_node(root, Vector3(side * hw * 0.64, 0.64, 2.205 * sx), Vector3(0.42, 0.13, 0.10), head)
 		hl.rotation_degrees = Vector3(-10.0, side * 14.0, 0.0)
 		_box_node(root, Vector3(side * hw * 0.92, 0.60, 2.10 * sx), Vector3(0.06, 0.07, 0.14), amber)
-		var tl := _box_node(root, Vector3(side * hw * 0.68, 0.80, -2.235 * sx), Vector3(0.40, 0.14, 0.08), tail)
+		var tl := _box_node(root, Vector3(side * hw * (0.74 if hatch else 0.68), tail_y, tail_z * sx), Vector3(0.24 if hatch else 0.40, 0.22 if hatch else 0.14, 0.08), tail)
 		tl.rotation_degrees.y = -side * 10.0
 		# Боковые зеркала
 		var arm := _box_node(root, Vector3(side * (hw - 0.02), 1.02, 0.90 * sx), Vector3(0.12, 0.05, 0.08), trim)
@@ -191,12 +212,46 @@ static func build_sedan_body(root: Node3D, body_color: Color, length: float, wid
 	_box_node(root, Vector3(0, 0.22, 2.255 * sx), Vector3(width * 0.78, 0.12, 0.08), trim) # нижняя губа
 	_box_node(root, Vector3(0, 0.26, -2.245 * sx), Vector3(width * 0.82, 0.14, 0.08), trim) # диффузор
 
-	# Номерные знаки РК (белые)
-	var plate := StandardMaterial3D.new()
-	plate.albedo_color = Color(0.96, 0.97, 0.98)
-	plate.roughness = 0.4
-	_box_node(root, Vector3(0, 0.40, 2.29 * sx), Vector3(0.52, 0.12, 0.02), plate)
-	_box_node(root, Vector3(0, 0.55, -2.285 * sx), Vector3(0.52, 0.12, 0.02), plate)
+	# Номерные знаки РК: белая пластина, слева флаг, номер серии Алматы (02)
+	add_plate(root, Vector3(0, 0.40, 2.30 * sx), 0.0, detail > 0)
+	add_plate(root, Vector3(0, 0.55, -2.295 * sx), 180.0, detail > 0)
+
+	if detail > 0:
+		var black := StandardMaterial3D.new()
+		black.albedo_color = Color(0.02, 0.02, 0.025)
+		black.roughness = 0.3
+		for side in [-1.0, 1.0]:
+			# линза фары, дневной ходовой огонь, противотуманка
+			var ln := _box_node(root, Vector3(side * hw * 0.56, 0.635, 2.262 * sx), Vector3(0.10, 0.085, 0.02), black)
+			ln.rotation_degrees = Vector3(-10.0, side * 14.0, 0.0)
+			_box_node(root, Vector3(side * hw * 0.70, 0.345, 2.262 * sx), Vector3(0.24, 0.11, 0.04), black)
+			_box_node(root, Vector3(side * hw * 0.70, 0.35, 2.285 * sx), Vector3(0.09, 0.06, 0.02), head)
+			# отражатели заднего бампера и выхлоп
+			_box_node(root, Vector3(side * hw * 0.72, 0.36, -2.265 * sx), Vector3(0.20, 0.035, 0.03), tail)
+			# дворники
+			var wp := _box_node(root, Vector3(side * 0.30 - 0.12, 1.035, 0.97 * sx), Vector3(0.52, 0.012, 0.018), trim)
+			wp.rotation_degrees = Vector3(0.0, 6.0, 4.0)
+			wp.add_to_group(cabin_group)
+		_box_node(root, Vector3(hw * 0.5, 0.17, -2.25 * sx), Vector3(0.14, 0.05, 0.08), chrome)
+		# полоса между задними фонарями, значок марки, ламели решётки
+		_box_node(root, Vector3(0, tail_y, (tail_z - 0.035) * sx), Vector3(width * 0.40, 0.03, 0.03), chrome)
+		for k in range(3):
+			_box_node(root, Vector3(0, 0.535 + 0.035 * k, 2.279 * sx), Vector3(width * 0.38, 0.008, 0.01), chrome)
+		var badge := _box_node(root, Vector3(0, 0.665, 2.27 * sx), Vector3(0.10, 0.06, 0.03), chrome)
+		badge.rotation_degrees.x = -20.0
+		# «плавник» антенны
+		var fin := _box_node(root, Vector3(0, 1.525, (-1.35 if hatch else -0.85) * sx), Vector3(0.03, 0.06, 0.14), black)
+		fin.rotation_degrees.x = 14.0
+		fin.add_to_group(cabin_group)
+	if shape == "suv":
+		# рейлинги и чёрный пластик по низу
+		for side in [-1.0, 1.0]:
+			var rail := _box_node(root, Vector3(side * (hw - 0.27), 1.53, -0.65 * sx), Vector3(0.035, 0.035, 1.75 * sx), trim)
+			rail.add_to_group(cabin_group)
+			_box_node(root, Vector3(side * (hw - 0.005), 0.20, 0.0), Vector3(0.04, 0.18, 1.70 * sx), trim)
+	if hatch:
+		var sp := _box_node(root, Vector3(0, 1.465, -1.80 * sx), Vector3(width * 0.66, 0.03, 0.20), paint)
+		sp.rotation_degrees.x = -10.0
 
 	var stripe_mat := StandardMaterial3D.new()
 	stripe_mat.albedo_color = stripe_color
@@ -212,6 +267,256 @@ static func build_sedan_body(root: Node3D, body_color: Color, length: float, wid
 		sign_base.add_to_group(cabin_group)
 		var sign_band := _box_node(root, Vector3(0, 1.62, -0.30 * sx), Vector3(0.58, 0.06, 0.26), stripe_mat)
 		sign_band.add_to_group(cabin_group)
+
+# Номер РК. Лицо пластины — в локальную +Z (yaw 0) или −Z (yaw 180)
+static func add_plate(root: Node3D, pos: Vector3, yaw_deg: float, with_text: bool = true) -> void:
+	var white := StandardMaterial3D.new()
+	white.albedo_color = Color(0.96, 0.97, 0.98)
+	white.roughness = 0.4
+	var b := Basis(Vector3.UP, deg_to_rad(yaw_deg))
+	_box_node(root, pos, Vector3(0.52, 0.12, 0.02), white)
+	if not with_text:
+		return
+	var sky := StandardMaterial3D.new()
+	sky.albedo_color = Color(0.0, 0.62, 0.74)
+	var fl := _box_node(root, pos + b * Vector3(-0.222, 0.015, 0.0), Vector3(0.05, 0.045, 0.024), sky)
+	fl.basis = b
+	var ink := StandardMaterial3D.new()
+	ink.albedo_color = Color(0.03, 0.03, 0.04)
+	var letters := "ABCDEKMOPT"
+	var txt := "%03d " % (1 + randi() % 998)
+	for _k in range(3):
+		txt += letters[randi() % letters.length()]
+	var t := add_text(root, txt + " 02", pos + b * Vector3(0.03, 0.0, 0.0115), yaw_deg, 0.072, ink)
+	t.scale.x = minf(1.0, 0.42 / t.mesh.get_aabb().size.x) # широкие буквы не вылезают за край номера
+
+# Плоский текст настоящей геометрией: сливается с кузовом, отдельного вызова отрисовки не требует
+static func add_text(root: Node3D, text: String, pos: Vector3, yaw_deg: float, height: float, mat: Material, depth: float = 0.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = text_mesh(text, height, depth)
+	mi.set_surface_override_material(0, mat)
+	mi.position = pos
+	mi.rotation_degrees.y = yaw_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	return mi
+
+static var _text_cache := {}
+const TEXT_PX := 32
+
+# Плоская или объёмная надпись одной сеткой, по центру точки привязки.
+# Букву «М» встроенный шрифт Godot не может превратить в сетку (контур пересекает сам себя, буква пропадает),
+# поэтому она собирается из четырёх брусков.
+static func text_mesh(text: String, height: float, depth: float) -> ArrayMesh:
+	var key := "%s|%.3f|%.3f" % [text, height, depth]
+	if _text_cache.has(key):
+		return _text_cache[key]
+	var px := height / 23.0
+	var font := ThemeDB.fallback_font
+	var total := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_PX).x
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var parts := text.replace("М", "\u0001М\u0001").split("\u0001", false)
+	var done := ""
+	for part in parts:
+		var x := (font.get_string_size(done, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_PX).x - total * 0.5) * px
+		if part == "М":
+			st.append_from(_letter_m(font.get_string_size("М", HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_PX).x, depth / px), 0, Transform3D(Basis.from_scale(Vector3(px, px, px)), Vector3(x, 0, 0)))
+		elif part.strip_edges() != "":
+			var tm := TextMesh.new()
+			tm.text = part
+			tm.font_size = TEXT_PX
+			tm.pixel_size = px
+			tm.depth = depth
+			tm.curve_step = 4.0
+			tm.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			st.append_from(tm, 0, Transform3D(Basis(), Vector3(x, 0, 0)))
+		done += part
+	var out := st.commit()
+	_text_cache[key] = out
+	return out
+
+# «М» в пикселях шрифта: две стойки и две диагонали
+static func _letter_m(adv: float, depth: float) -> ArrayMesh:
+	var ref := TextMesh.new() # по соседней букве узнаём высоту прописных и базовую линию
+	ref.text = "Н"
+	ref.font_size = TEXT_PX
+	ref.pixel_size = 1.0
+	ref.depth = 0.0
+	var box := ref.get_aabb()
+	var y0 := box.position.y
+	var y1 := box.end.y
+	var l := adv * 0.11
+	var r := adv * 0.89
+	var w := 3.0
+	var mid := adv * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q in [
+		[Vector2(l, y0), Vector2(l, y1), Vector2(l + w, y1), Vector2(l + w, y0)],
+		[Vector2(r - w, y0), Vector2(r - w, y1), Vector2(r, y1), Vector2(r, y0)],
+		[Vector2(l + w * 0.6, y1), Vector2(l + w * 1.75, y1), Vector2(mid + w * 0.5, y0), Vector2(mid - w * 0.5, y0)],
+		[Vector2(r - w * 1.75, y1), Vector2(r - w * 0.6, y1), Vector2(mid + w * 0.5, y0), Vector2(mid - w * 0.5, y0)]]:
+		var f: Array[Vector3] = []
+		for p in q:
+			f.append(Vector3(p.x, p.y, depth * 0.5))
+		_quad_facing(st, f[0], f[1], f[2], f[3], Vector3.BACK)
+		if depth > 0.0:
+			var back := Vector3(0, 0, -depth)
+			_quad_facing(st, f[0] + back, f[1] + back, f[2] + back, f[3] + back, Vector3.FORWARD)
+			var c := (f[0] + f[1] + f[2] + f[3]) * 0.25
+			for i in range(4):
+				var a := f[i]
+				var b := f[(i + 1) % 4]
+				var n := (b - a).cross(back).normalized()
+				if n.dot((a + b) * 0.5 - c) < 0.0:
+					n = -n
+				_quad_facing(st, a, b, b + back, a + back, n)
+	st.index()
+	return st.commit()
+
+# Четырёхугольник лицом к нормали n (в Godot лицевая сторона — по часовой стрелке)
+static func _quad_facing(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:
+	var v := [a, b, c, a, c, d]
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		v = [a, c, b, a, d, c]
+	for p in v:
+		st.set_normal(n)
+		st.set_uv(Vector2.ZERO)
+		st.add_vertex(p)
+
+# Переносит material_override в саму сетку: тогда кузов трафика сливается в одну сетку
+static func bake_overrides(root: Node3D) -> void:
+	for c in root.get_children():
+		var mi := c as MeshInstance3D
+		if mi and mi.material_override and mi.mesh is ArrayMesh:
+			for i in range(mi.mesh.get_surface_count()):
+				mi.mesh.surface_set_material(i, mi.material_override)
+			mi.material_override = null
+
+# --- Колесо трафика: шина с бортиком, диск со спицами (общая сетка на радиус) ---
+static var _wheel_cache := {}
+
+static func wheel_mesh(r: float, w: float, steel: bool = false, lite: bool = false) -> ArrayMesh:
+	var key := "%.2f_%.2f_%s_%s" % [r, w, steel, lite]
+	if _wheel_cache.has(key):
+		return _wheel_cache[key]
+	var holder := Node3D.new()
+	var tire := StandardMaterial3D.new()
+	tire.albedo_color = Color(0.055, 0.055, 0.06)
+	tire.roughness = 0.9
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.13, 0.135, 0.15)
+	dark.roughness = 0.9
+	var rim := StandardMaterial3D.new()
+	rim.albedo_color = Color(0.74, 0.76, 0.79) if not steel else Color(0.58, 0.60, 0.62)
+	rim.metallic = 0.45
+	rim.roughness = 0.35
+	var add_cyl := func(rt: float, rb: float, h: float, x: float, m: Material) -> void:
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = rt
+		cm.bottom_radius = rb
+		cm.height = h
+		cm.radial_segments = 12 if lite else 18
+		cm.cap_top = not lite or h < 0.05
+		cm.cap_bottom = cm.cap_top
+		cm.rings = 1
+		cm.material = m
+		mi.mesh = cm
+		mi.position.x = x
+		mi.rotation_degrees.z = -90.0
+		holder.add_child(mi)
+	add_cyl.call(r, r, w * 0.72, 0.0, tire)
+	if not lite:
+		add_cyl.call(r * 0.90, r, w * 0.14, w * 0.43, tire)
+		add_cyl.call(r, r * 0.90, w * 0.14, -w * 0.43, tire)
+	else:
+		for side in [-1.0, 1.0]:
+			add_cyl.call(r, r, 0.01, side * w * 0.36, tire)
+	for side in [1.0] if lite else [-1.0, 1.0]:
+		add_cyl.call(r * 0.68, r * 0.68, 0.012, side * w * 0.50, rim)
+		add_cyl.call(r * 0.60, r * 0.60, 0.012, side * w * 0.505, dark)
+		add_cyl.call(r * 0.16, r * 0.16, 0.02, side * w * 0.53, rim)
+		var n := 8 if steel else 5
+		for k in range(n):
+			var a := TAU * float(k) / float(n)
+			var sp := _box_node(holder, Vector3(side * w * 0.52, sin(a) * r * 0.36, cos(a) * r * 0.36), Vector3(0.016, r * 0.56, r * 0.17), rim)
+			sp.rotation.x = PI * 0.5 - a
+	StaticMeshMerger.merge_direct(holder)
+	var out := (holder.get_child(0) as MeshInstance3D).mesh as ArrayMesh
+	holder.free()
+	_wheel_cache[key] = out
+	return out
+
+static func add_wheel(root: Node3D, pos: Vector3, r: float, w: float, steel: bool = false, lite: bool = false) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = wheel_mesh(r, w, steel, lite)
+	mi.position = pos
+	if lite and pos.x < 0.0:
+		mi.rotation.y = PI # у лёгкого колеса диск только снаружи
+	root.add_child(mi)
+
+# --- Стоящая машина: лёгкий кузов, одна сетка на тип, меняется только цвет краски ---
+static var _parked_cache := {}
+const PAINT_KEY := Color(1.0, 0.0, 1.0)
+
+static func parked_body(shape: String, col: Color) -> MeshInstance3D:
+	if not _parked_cache.has(shape):
+		var holder := Node3D.new()
+		var body := Node3D.new()
+		body.rotation_degrees.y = 180.0
+		holder.add_child(body)
+		var is_suv := shape == "suv"
+		var l := 4.6 if is_suv else (4.0 if shape == "hatch" else 4.45)
+		build_sedan_body(body, PAINT_KEY, l, 1.80, false, Color.WHITE, false, shape, 0)
+		bake_overrides(body)
+		var k := 1.14 if is_suv else 1.0
+		for c in body.get_children():
+			body.remove_child(c)
+			(c as Node3D).transform = Transform3D(Basis.from_scale(Vector3(1, k, 1)), Vector3(0, 0.15, 0)) * (Transform3D(Basis(Vector3.UP, PI)) * (c as Node3D).transform)
+			for g in c.get_groups():
+				c.remove_from_group(g)
+			holder.add_child(c)
+		body.free()
+		var r := 0.38 if is_suv else 0.335
+		for sx in [-0.80, 0.80]:
+			for sz in [-1.35 * l / 4.48, 1.35 * l / 4.48]:
+				add_wheel(holder, Vector3(sx, r, sz), r, 0.21, false, not VisualMaterials._is_hq())
+		# краску оставляем отдельной поверхностью, остальное сливается
+		var paint_nodes: Array[MeshInstance3D] = []
+		for c in holder.get_children():
+			var mi := c as MeshInstance3D
+			var m := mi.get_active_material(0) as StandardMaterial3D
+			if m and m.albedo_color.is_equal_approx(PAINT_KEY):
+				paint_nodes.append(mi)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for mi in paint_nodes:
+			st.append_from(StaticMeshMerger._colored(mi.mesh, 0, Color.WHITE), 0, mi.transform)
+			if mi.mesh.get_surface_count() > 1:
+				var liner := MeshInstance3D.new()
+				var lm := ArrayMesh.new()
+				lm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mi.mesh.surface_get_arrays(1))
+				lm.surface_set_material(0, mi.mesh.surface_get_material(1))
+				liner.mesh = lm
+				liner.transform = mi.transform
+				holder.add_child(liner)
+			holder.remove_child(mi)
+		StaticMeshMerger.merge_direct(holder)
+		var out := st.commit()
+		var rest := (holder.get_child(0) as MeshInstance3D).mesh
+		for i in range(rest.get_surface_count()):
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, rest.surface_get_arrays(i))
+			out.surface_set_material(out.get_surface_count() - 1, rest.surface_get_material(i))
+		for mi in paint_nodes:
+			mi.free()
+		holder.free()
+		_parked_cache[shape] = out
+	var res := MeshInstance3D.new()
+	res.mesh = _parked_cache[shape]
+	res.set_surface_override_material(0, VisualMaterials.car_paint(col))
+	return res
 
 # Сглаживание ломаной (Чайкин), концы сохраняются
 static func _chaikin(pts: PackedVector2Array, iters: int) -> PackedVector2Array:

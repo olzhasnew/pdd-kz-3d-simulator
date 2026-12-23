@@ -58,10 +58,11 @@ theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="Margin/MainVBox"]
 layout_mode = 2
+autowrap_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "РЕДАКТОР ЭКЗАМЕНАЦИОННЫХ МАРШРУТОВ ИНСТРУКТОРА (АЛМАТЫ)"
 
-[node name="BodyHBox" type="HBoxContainer" parent="Margin/MainVBox"]
+[node name="BodyHBox" type="BoxContainer" parent="Margin/MainVBox"]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 14
@@ -184,9 +185,10 @@ layout_mode = 2
 size_flags_vertical = 3
 script = ExtResource("2_map")
 
-[node name="FooterBtns" type="HBoxContainer" parent="Margin/MainVBox"]
+[node name="FooterBtns" type="HFlowContainer" parent="Margin/MainVBox"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 8
 
 [node name="SaveBtn" type="Button" parent="Margin/MainVBox/FooterBtns"]
 layout_mode = 2

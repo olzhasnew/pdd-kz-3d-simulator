@@ -28,8 +28,10 @@ static func build_straight_road(
 	_create_street_lamps(root, total_width, length)
 
 	# Двойная сплошная 1.3 — в Казахстане постоянная разметка белая (жёлтая — только временная)
-	_create_marking_line(root, Vector3(-0.18, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
-	_create_marking_line(root, Vector3(0.18, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
+	# v8.10: у перекрёстка разметка обрывается у стоп-линии, а не идёт поперёк «зебры»
+	var mark_len := length - 4.5
+	_create_marking_line(root, Vector3(-0.18, 0.015, 2.25), 0.12, mark_len, Color(0.96, 0.96, 0.94))
+	_create_marking_line(root, Vector3(0.18, 0.015, 2.25), 0.12, mark_len, Color(0.96, 0.96, 0.94))
 	# Сплошная по краю проезжей части (1.2)
 	_create_marking_line(root, Vector3(total_width * 0.5 - 0.25, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
 	_create_marking_line(root, Vector3(-total_width * 0.5 + 0.25, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
@@ -50,7 +52,7 @@ static func build_straight_road(
 		true
 	)
 	if has_bus_lane:
-		_create_marking_line(root, Vector3(LANE_WIDTH, 0.018, 0.0), 0.25, length, Color(1.0, 0.65, 0.0))
+		_create_marking_line(root, Vector3(LANE_WIDTH, 0.018, 2.25), 0.25, mark_len, Color(1.0, 0.65, 0.0))
 		RoadSignFactory.spawn_sign(root, Vector3(total_width * 0.5 + 1.0, 0.0, length * 0.35), RoadSignFactory.SignType.BUS_LANE_5_9, true)
 		AlmatyArchitectureFactory.spawn_bus_stop(root, Vector3(total_width * 0.5 + 1.8, 0.05, 8.0))
 
@@ -101,9 +103,10 @@ static func build_straight_road(
 	var stop_z := -length * 0.5 + 4.5
 	var stop_trigger := _create_stop_line(root, Vector3(LANE_WIDTH, 0.5, stop_z), LANE_WIDTH * 2.0, stop_control)
 
-	var lamp_mesh: MeshInstance3D = null
+	var signal_node: TrafficSignal3D = null
 	if stop_control == StopLineTrigger.ControlType.TRAFFIC_LIGHT:
-		lamp_mesh = create_traffic_light_pole(root, Vector3(total_width * 0.5 + 0.9, 0.0, stop_z))
+		# дублёр — за перекрёстком: 4,5 м до края улицы + 15 м перекрёсток + 1,4 м
+		signal_node = TrafficSignal3D.create(root, Vector3(total_width * 0.5 + 1.3, 0.0, stop_z), 0.0, -20.9, total_width if has_crosswalk else 0.0)
 	else:
 		RoadSignFactory.spawn_sign(root, Vector3(total_width * 0.5 + 0.9, 0.0, stop_z), RoadSignFactory.SignType.STOP_2_5)
 
@@ -112,6 +115,8 @@ static func build_straight_road(
 		cw_trigger = _create_crosswalk(root, Vector3(0.0, 0.018, -length * 0.5 + 2.0), total_width, stop_control == StopLineTrigger.ControlType.TRAFFIC_LIGHT)
 		RoadSignFactory.spawn_sign(root, Vector3(total_width * 0.5 + 0.95, 0.0, -length * 0.5 + 2.0), RoadSignFactory.SignType.CROSSWALK_5_19)
 
+	StreetDetailFactory.dress_street(root, total_width, length, has_bus_lane, has_crosswalk, has_parallel_parking_bay)
+
 	return {
 		"root": root,
 		"right": right_lane,
@@ -119,7 +124,7 @@ static func build_straight_road(
 		"oncoming": [oncoming_1, oncoming_2],
 		"stop_line": stop_trigger,
 		"crosswalk": cw_trigger,
-		"lamp": lamp_mesh
+		"signal": signal_node
 	}
 
 # Строит парковочный карман вдоль правой обочины между двумя припаркованными автомобилями
@@ -219,27 +224,9 @@ static func _spawn_parked_obstacle_car(parent: Node3D, pos: Vector3, col_paint: 
 	col.position.y = 0.72
 	car_sb.add_child(col)
 
-	var p_mat := StandardMaterial3D.new()
-	p_mat.albedo_color = col_paint
-	p_mat.metallic = 0.35
-	p_mat.roughness = 0.3
-	var body_mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1.82, 0.68, 4.30)
-	bm.material = p_mat
-	body_mi.mesh = bm
-	body_mi.position.y = 0.56
-	car_sb.add_child(body_mi)
-
-	var cab_mi := MeshInstance3D.new()
-	var cm := BoxMesh.new()
-	cm.size = Vector3(1.56, 0.52, 2.15)
-	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color(0.12, 0.16, 0.22)
-	cm.material = gm
-	cab_mi.mesh = cm
-	cab_mi.position = Vector3(0, 1.14, 0.0)
-	car_sb.add_child(cab_mi)
+	var body := VehicleModelFactory.parked_body("sedan" if col_paint.b > col_paint.r else "hatch", col_paint)
+	body.set_meta("no_merge", true)
+	car_sb.add_child(body)
 
 static func build_intersection(
 	parent: Node3D,
@@ -390,28 +377,30 @@ static func spawn_single_lamp(parent: Node3D, base_pos: Vector3, side: float, wi
 	glow_mat.emission = Color(1.0, 0.88, 0.62)
 	glow_mat.emission_energy_multiplier = 3.2 if is_dark else 0.4
 
-	var pole := MeshInstance3D.new()
-	var pm := CylinderMesh.new()
-	pm.top_radius = 0.06
-	pm.bottom_radius = 0.09
-	pm.height = 6.2
-	pm.material = pole_mat
-	pole.mesh = pm
-	pole.position = base_pos + Vector3(0.0, 3.1, 0.0)
-	parent.add_child(pole)
-
-	var arm := MeshInstance3D.new()
-	var am := BoxMesh.new()
-	am.size = Vector3(1.1, 0.12, 0.22)
-	am.material = glow_mat
-	arm.mesh = am
-	arm.position = base_pos + Vector3(-side * 0.5, 6.1, 0.0)
-	parent.add_child(arm)
+	# v8.10: гранёная опора с фланцем, изогнутый кронштейн и плоский светодиодный светильник
+	AlmatyArchitectureFactory._cyl8(parent, base_pos + Vector3(0.0, 3.1, 0.0), 0.055, 0.10, 6.2, pole_mat)
+	AlmatyArchitectureFactory._cyl8(parent, base_pos + Vector3(0.0, 0.22, 0.0), 0.14, 0.17, 0.44, pole_mat)
+	var prev := Vector3(0.0, 6.15, 0.0)
+	for k in range(1, 5):
+		var t := float(k) / 4.0
+		var next := Vector3(-side * 1.25 * sin(t * PI * 0.5), 6.15 + 0.75 * (1.0 - cos(t * PI * 0.5)) * 0.4 + 0.45 * sin(t * PI * 0.5), 0.0)
+		var pipe := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.07, prev.distance_to(next) + 0.04, 0.07)
+		bm.material = pole_mat
+		pipe.mesh = bm
+		pipe.position = base_pos + (prev + next) * 0.5
+		pipe.rotation.z = atan2(prev.x - next.x, next.y - prev.y)
+		parent.add_child(pipe)
+		prev = next
+	var head := base_pos + prev + Vector3(-side * 0.32, 0.0, 0.0)
+	CityDetailFactory._thin(parent, head + Vector3(0, 0.03, 0), Vector3(0.85, 0.09, 0.27), pole_mat)
+	CityDetailFactory._thin(parent, head + Vector3(0, -0.03, 0), Vector3(0.72, 0.05, 0.21), glow_mat)
 
 	# Реальный источник ночного уличного освещения (отключается на LOW графике для макс. FPS)
 	if is_dark and with_omni_at_night and GameSettings.graphics_quality != GameSettings.GraphicsQuality.LOW:
 		var omni := OmniLight3D.new()
-		omni.position = arm.position + Vector3(0.0, -0.35, 0.0)
+		omni.position = head + Vector3(0.0, -0.35, 0.0)
 		omni.light_color = Color(1.0, 0.86, 0.60)
 		omni.light_energy = 2.6 if GameSettings.time_of_day == GameSettings.TimeOfDay.NIGHT else 1.4
 		omni.omni_range = 28.0
@@ -471,8 +460,8 @@ static func _create_marking_line(parent: Node3D, pos: Vector3, width: float, len
 	parent.add_child(mesh_inst)
 
 static func _create_dashed_line(parent: Node3D, x_offset: float, length: float, color: Color) -> void:
-	var z := -length * 0.5 + 4.0
-	while z < length * 0.5 - 4.0:
+	var z := -length * 0.5 + 7.5
+	while z < length * 0.5 - 2.0:
 		_create_marking_line(parent, Vector3(x_offset, 0.015, z), 0.14, 3.0, color)
 		z += 7.0
 
@@ -522,30 +511,6 @@ static func _create_stop_line(parent: Node3D, pos: Vector3, width: float, c_type
 	col.shape = box
 	trigger.add_child(col)
 	return trigger
-
-static func create_traffic_light_pole(parent: Node3D, pos: Vector3) -> MeshInstance3D:
-	var pole := MeshInstance3D.new()
-	var p_mesh := CylinderMesh.new()
-	p_mesh.top_radius = 0.08
-	p_mesh.bottom_radius = 0.1
-	p_mesh.height = 4.2
-	pole.mesh = p_mesh
-	pole.position = pos + Vector3(0.0, 2.1, 0.0)
-	parent.add_child(pole)
-
-	var lamp := MeshInstance3D.new()
-	var l_mesh := BoxMesh.new()
-	l_mesh.size = Vector3(0.45, 0.9, 0.45)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color.RED
-	mat.emission_enabled = true
-	mat.emission = Color.RED
-	mat.emission_energy_multiplier = 2.4 if GameSettings.is_dark_time() else 1.6
-	lamp.material_override = mat
-	lamp.mesh = l_mesh
-	lamp.position = pos + Vector3(-0.25, 3.7, 0.0)
-	parent.add_child(lamp)
-	return lamp
 
 static func _draw_waffle_box(parent: Node3D, box_size: float) -> void:
 	var yellow := Color(0.98, 0.82, 0.08)

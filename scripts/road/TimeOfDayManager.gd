@@ -26,7 +26,7 @@ static func apply_environment(world_env: WorldEnvironment, sun: DirectionalLight
 				sun.rotation_degrees = Vector3(-22.0, 55.0, 0.0)
 				sun.light_color = Color(1.0, 0.90, 0.76)
 				sun.light_energy = 0.95
-			env.ambient_light_energy = 0.85
+			env.ambient_light_energy = 0.66
 
 		GameSettings.TimeOfDay.DUSK:
 			if sky_mat:
@@ -50,7 +50,7 @@ static func apply_environment(world_env: WorldEnvironment, sun: DirectionalLight
 				sun.rotation_degrees = Vector3(-35.0, 20.0, 0.0)
 				sun.light_color = Color(0.55, 0.68, 0.92)
 				sun.light_energy = 0.14
-			env.ambient_light_energy = 0.18
+			env.ambient_light_energy = 0.45
 
 		_: # DAY
 			if sky_mat:
@@ -61,7 +61,7 @@ static func apply_environment(world_env: WorldEnvironment, sun: DirectionalLight
 				sun.rotation_degrees = Vector3(-48.0, 32.0, 0.0)
 				sun.light_color = Color(1.0, 0.98, 0.94)
 				sun.light_energy = 1.15
-			env.ambient_light_energy = 1.0
+			env.ambient_light_energy = 0.72
 
 	# Свечение фонарей, светофоров и фар (Bloom/Glow) на средних и высоких настройках
 	env.glow_enabled = (quality != GameSettings.GraphicsQuality.LOW)
@@ -93,6 +93,10 @@ static func _apply_visual_quality(env: Environment, sun: DirectionalLight3D, qua
 	env.tonemap_white = 6.0
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	# v8.10: днём тень не синяя — к свету неба подмешан нейтральный свет, отражённый от земли и стен
+	# Ночью — слабый отсвет города, чтобы дорога не проваливалась в черноту
+	env.ambient_light_color = Color(0.34, 0.38, 0.50) if GameSettings.is_dark_time() else Color(0.86, 0.84, 0.80)
+	env.ambient_light_sky_contribution = 0.5 if GameSettings.is_dark_time() else 0.35
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.16
 	env.adjustment_contrast = 1.08
@@ -117,9 +121,9 @@ static func _apply_visual_quality(env: Environment, sun: DirectionalLight3D, qua
 	# Воздушная перспектива днём: дальние горы и дома чуть «тонут» в дымке
 	if not env.fog_enabled and not GameSettings.is_dark_time():
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.70, 0.78, 0.88)
-		env.fog_density = 0.0012
-		env.fog_aerial_perspective = 0.6
+		env.fog_light_color = Color(0.74, 0.79, 0.85)
+		env.fog_density = 0.0009
+		env.fog_aerial_perspective = 0.3
 		env.fog_sky_affect = 0.15
 
 	if sun:

@@ -59,7 +59,7 @@ func _physics_process(delta: float) -> void:
 		global_position = target_car.to_global(Vector3(0.36, 1.24, 0.14))
 		var look_target := target_car.to_global(Vector3(0.36, 1.08, 18.0))
 		look_at(look_target, up)
-		fov = lerpf(fov, 74.0, delta * 6.0)
+		fov = lerpf(fov, ScreenLayout.camera_fov(74.0), delta * 6.0)
 		_initialized = false
 		return
 
@@ -94,4 +94,4 @@ func _physics_process(delta: float) -> void:
 	var desired_xf := global_transform.looking_at(look_at_pt, up)
 	var rot_alpha := 1.0 - exp(-rotation_smoothness * delta)
 	global_transform.basis = global_transform.basis.slerp(desired_xf.basis, rot_alpha).orthonormalized()
-	fov = lerpf(fov, target_fov, delta * 5.0)
+	fov = lerpf(fov, ScreenLayout.camera_fov(target_fov), delta * 5.0)

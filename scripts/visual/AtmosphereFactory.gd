@@ -113,11 +113,13 @@ static func _tuft() -> ArrayMesh:
 		var dx := Vector3(cos(a), 0, sin(a)) * 0.35
 		var p0 := -dx
 		var p1 := dx
-		var up := Vector3(0, 0.5, 0)
+		var up := Vector3(0, 0.34, 0)
 		st.set_normal(Vector3.UP)
-		for v in [[p0, Vector2(0, 1)], [p1, Vector2(1, 1)], [p1 + up, Vector2(1, 0)], [p0, Vector2(0, 1)], [p1 + up, Vector2(1, 0)], [p0 + up, Vector2(0, 0)]]:
-			st.set_uv(v[1])
-			st.add_vertex(v[0])
+		var q := [[p0, Vector2(0, 1)], [p1, Vector2(1, 1)], [p1 + up, Vector2(1, 0)], [p0, Vector2(0, 1)], [p1 + up, Vector2(1, 0)], [p0 + up, Vector2(0, 0)]]
+		# обе стороны отдельными треугольниками: иначе изнанка освещается снизу и чернеет
+		for i in [0, 1, 2, 3, 4, 5, 2, 1, 0, 5, 4, 3]:
+			st.set_uv(q[i][1])
+			st.add_vertex(q[i][0])
 	_tuft_mesh = st.commit()
 	return _tuft_mesh
 
@@ -132,7 +134,7 @@ static func _grass_material() -> StandardMaterial3D:
 	m.albedo_color = g.lightened(0.28).lerp(Color(0.5, 0.6, 0.22), 0.2)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	m.alpha_scissor_threshold = 0.5
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.cull_mode = BaseMaterial3D.CULL_BACK
 	m.roughness = 0.95
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_grass_mat = m
