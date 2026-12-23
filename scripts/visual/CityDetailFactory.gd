@@ -59,13 +59,22 @@ static func _rooftop_billboard(b: Node3D, base: Vector3, r: RandomNumberGenerato
 		AlmatyArchitectureFactory._box(b, base + Vector3(sx, 1.4, 0), Vector3(0.18, 2.8, 0.18), frame)
 	AlmatyArchitectureFactory._box(b, base + Vector3(0, 3.6, 0), Vector3(8.4, 2.6, 0.25), frame)
 	AlmatyArchitectureFactory._box(b, base + Vector3(0, 3.6, 0.14), Vector3(8.0, 2.3, 0.05), panel)
-	# белая полоса «логотипа»
-	AlmatyArchitectureFactory._box(b, base + Vector3(-1.2, 3.6, 0.17), Vector3(4.2, 0.5, 0.02), AlmatyArchitectureFactory._mat(Color(0.97, 0.97, 0.97), 0.4))
+	var texts := ["АЛМАТЫ", "АЛМА · 2026", "МЕДЕУ", "КӨКТӨБЕ"]
+	VehicleModelFactory.add_text(b, texts[r.randi() % 4], base + Vector3(0, 3.6, 0.17), 0.0, 1.25, AlmatyArchitectureFactory._mat(Color(0.97, 0.97, 0.97), 0.4))
 
 # --- Подъезд: дверь, козырёк, фонарь ---
 static func entrance(b: Node3D, x: float, z_face: float) -> void:
 	var s := 1.0 if z_face >= 0.0 else -1.0
-	AlmatyArchitectureFactory._box(b, Vector3(x, 1.1, z_face + s * 0.06), Vector3(1.4, 2.2, 0.1), AlmatyArchitectureFactory._mat(Color(0.32, 0.20, 0.12), 0.7))
+	_thin(b, Vector3(x, 1.4, z_face + s * 0.10), Vector3(2.0, 2.6, 0.2), AlmatyArchitectureFactory._mat(Color(0.72, 0.70, 0.66), 0.85))
+	var fk := FacadeKit.new()
+	fk.cell(Vector3(x, 1.38, z_face + s * 0.21), 1.6, 2.3, Vector3(0, 0, s), FacadeKit.DOOR_WOOD)
+	fk.commit(b, FacadeKit.windows_mat())
+	# перила и почтовая табличка с номером подъезда
+	var rail := AlmatyArchitectureFactory._mat(Color(0.30, 0.33, 0.37), 0.5, 0.4)
+	for sx in [-1.22, 1.22]:
+		_thin(b, Vector3(x + sx, 1.0, z_face + s * 1.0), Vector3(0.05, 0.05, 1.5), rail)
+		for dz in [0.4, 1.65]:
+			_thin(b, Vector3(x + sx, 0.6, z_face + s * dz), Vector3(0.05, 0.8, 0.05), rail)
 	AlmatyArchitectureFactory._box(b, Vector3(x, 2.55, z_face + s * 0.75), Vector3(2.4, 0.14, 1.5), AlmatyArchitectureFactory._mat(Color(0.55, 0.57, 0.6), 0.6))
 	AlmatyArchitectureFactory._box(b, Vector3(x, 0.12, z_face + s * 0.9), Vector3(2.6, 0.24, 1.8), AlmatyArchitectureFactory._mat(Color(0.6, 0.6, 0.58), 0.9))
 	var lamp := StandardMaterial3D.new()
@@ -74,22 +83,6 @@ static func entrance(b: Node3D, x: float, z_face: float) -> void:
 	lamp.emission = Color(1.0, 0.85, 0.5)
 	lamp.emission_energy_multiplier = 2.5 if GameSettings.is_dark_time() else 0.2
 	AlmatyArchitectureFactory._box(b, Vector3(x, 2.35, z_face + s * 0.1), Vector3(0.3, 0.2, 0.15), lamp)
-
-# --- Стеклянная башня: вертикальные импосты фасада и венчающий карниз ---
-static func glass_mullions(b: Node3D, w: float, d: float, h: float) -> void:
-	if not hq():
-		return
-	var m := AlmatyArchitectureFactory._mat(Color(0.82, 0.85, 0.88), 0.4, 0.5)
-	var nx := int(w / 3.0)
-	for i in range(nx + 1):
-		var x := -w * 0.5 + w * float(i) / float(nx)
-		_thin(b, Vector3(x, h * 0.5, d * 0.5 + 0.12), Vector3(0.18, h, 0.18), m)
-		_thin(b, Vector3(x, h * 0.5, -d * 0.5 - 0.12), Vector3(0.18, h, 0.18), m)
-	var nz := int(d / 3.0)
-	for i in range(1, nz):
-		var z := -d * 0.5 + d * float(i) / float(nz)
-		_thin(b, Vector3(w * 0.5 + 0.12, h * 0.5, z), Vector3(0.18, h, 0.18), m)
-		_thin(b, Vector3(-w * 0.5 - 0.12, h * 0.5, z), Vector3(0.18, h, 0.18), m)
 
 # Тонкий элемент без коллизии
 static func _thin(parent: Node3D, pos: Vector3, sz: Vector3, m: Material) -> void:
@@ -140,9 +133,14 @@ static func parking_row(parent: Node3D, center: Vector3, count: int, along_x: bo
 
 # --- Двор: живая изгородь, клумбы ---
 static func hedge(parent: Node3D, pos: Vector3, length: float, along_x: bool) -> void:
-	var leaf := AlmatyArchitectureFactory._mat(AlmatyArchitectureFactory._season_leaf_color(1).darkened(0.15) if not GameSettings.is_winter_season() else Color(0.85, 0.88, 0.92), 0.95)
-	var sz := Vector3(length, 0.9, 0.9) if along_x else Vector3(0.9, 0.9, length)
-	_thin(parent, pos + Vector3(0, 0.55, 0), sz, leaf)
+	var leaf := VisualMaterials.foliage(AlmatyArchitectureFactory._season_leaf_color(0).lightened(0.05) if not GameSettings.is_winter_season() else Color(0.85, 0.88, 0.92))
+	var sz := Vector3(length, 0.8, 0.8) if along_x else Vector3(0.8, 0.8, length)
+	_thin(parent, pos + Vector3(0, 0.5, 0), sz, leaf)
+	# неровная живая верхушка
+	var rng := _rng(pos.x + length, pos.z)
+	for k in range(int(length / 0.9)):
+		var o := -length * 0.5 + 0.45 + 0.9 * k
+		AlmatyArchitectureFactory._leaf_blob(parent, pos + (Vector3(o, 0.68, 0) if along_x else Vector3(0, 0.68, o)), Vector3(0.62, 0.36, 0.52), leaf, rng)
 
 static func _no_grass(root: Node3D, r: Rect2) -> void:
 	var arr: Array = root.get_meta("no_grass", [])
@@ -198,8 +196,7 @@ static func build_street_row(parent: Node3D, center: Vector3, length: float, dep
 	var ground := AlmatyArchitectureFactory._season_ground_color()
 	AlmatyArchitectureFactory._box(root, Vector3(0, 0.04, 0), Vector3(length, 0.12, depth), VisualMaterials.grass(ground))
 	AlmatyArchitectureFactory._add_box_collision(root, Transform3D(Basis(), Vector3(0, 0.04, 0)), Vector3(length, 0.12, depth))
-	var walk_col := Color(0.78, 0.82, 0.88) if GameSettings.is_winter_season() else Color(0.58, 0.56, 0.53)
-	AlmatyArchitectureFactory._box(root, Vector3(0, 0.08, depth * 0.5 - 2.1), Vector3(length, 0.06, 4.2), VisualMaterials.concrete(walk_col))
+	AlmatyArchitectureFactory._box(root, Vector3(0, 0.08, depth * 0.5 - 2.1), Vector3(length, 0.06, 4.2), VisualMaterials.paving(GameSettings.is_winter_season()))
 
 	var front_z := depth * 0.5 - 6.5
 	var x := -length * 0.5 + 3.0

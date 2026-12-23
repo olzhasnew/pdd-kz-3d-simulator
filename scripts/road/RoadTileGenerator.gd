@@ -115,6 +115,8 @@ static func build_straight_road(
 		cw_trigger = _create_crosswalk(root, Vector3(0.0, 0.018, -length * 0.5 + 2.0), total_width, stop_control == StopLineTrigger.ControlType.TRAFFIC_LIGHT)
 		RoadSignFactory.spawn_sign(root, Vector3(total_width * 0.5 + 0.95, 0.0, -length * 0.5 + 2.0), RoadSignFactory.SignType.CROSSWALK_5_19)
 
+	StreetDetailFactory.dress_street(root, total_width, length, has_bus_lane, has_crosswalk, has_parallel_parking_bay)
+
 	return {
 		"root": root,
 		"right": right_lane,
@@ -375,28 +377,30 @@ static func spawn_single_lamp(parent: Node3D, base_pos: Vector3, side: float, wi
 	glow_mat.emission = Color(1.0, 0.88, 0.62)
 	glow_mat.emission_energy_multiplier = 3.2 if is_dark else 0.4
 
-	var pole := MeshInstance3D.new()
-	var pm := CylinderMesh.new()
-	pm.top_radius = 0.06
-	pm.bottom_radius = 0.09
-	pm.height = 6.2
-	pm.material = pole_mat
-	pole.mesh = pm
-	pole.position = base_pos + Vector3(0.0, 3.1, 0.0)
-	parent.add_child(pole)
-
-	var arm := MeshInstance3D.new()
-	var am := BoxMesh.new()
-	am.size = Vector3(1.1, 0.12, 0.22)
-	am.material = glow_mat
-	arm.mesh = am
-	arm.position = base_pos + Vector3(-side * 0.5, 6.1, 0.0)
-	parent.add_child(arm)
+	# v8.10: гранёная опора с фланцем, изогнутый кронштейн и плоский светодиодный светильник
+	AlmatyArchitectureFactory._cyl8(parent, base_pos + Vector3(0.0, 3.1, 0.0), 0.055, 0.10, 6.2, pole_mat)
+	AlmatyArchitectureFactory._cyl8(parent, base_pos + Vector3(0.0, 0.22, 0.0), 0.14, 0.17, 0.44, pole_mat)
+	var prev := Vector3(0.0, 6.15, 0.0)
+	for k in range(1, 5):
+		var t := float(k) / 4.0
+		var next := Vector3(-side * 1.25 * sin(t * PI * 0.5), 6.15 + 0.75 * (1.0 - cos(t * PI * 0.5)) * 0.4 + 0.45 * sin(t * PI * 0.5), 0.0)
+		var pipe := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.07, prev.distance_to(next) + 0.04, 0.07)
+		bm.material = pole_mat
+		pipe.mesh = bm
+		pipe.position = base_pos + (prev + next) * 0.5
+		pipe.rotation.z = atan2(prev.x - next.x, next.y - prev.y)
+		parent.add_child(pipe)
+		prev = next
+	var head := base_pos + prev + Vector3(-side * 0.32, 0.0, 0.0)
+	CityDetailFactory._thin(parent, head + Vector3(0, 0.03, 0), Vector3(0.85, 0.09, 0.27), pole_mat)
+	CityDetailFactory._thin(parent, head + Vector3(0, -0.03, 0), Vector3(0.72, 0.05, 0.21), glow_mat)
 
 	# Реальный источник ночного уличного освещения (отключается на LOW графике для макс. FPS)
 	if is_dark and with_omni_at_night and GameSettings.graphics_quality != GameSettings.GraphicsQuality.LOW:
 		var omni := OmniLight3D.new()
-		omni.position = arm.position + Vector3(0.0, -0.35, 0.0)
+		omni.position = head + Vector3(0.0, -0.35, 0.0)
 		omni.light_color = Color(1.0, 0.86, 0.60)
 		omni.light_energy = 2.6 if GameSettings.time_of_day == GameSettings.TimeOfDay.NIGHT else 1.4
 		omni.omni_range = 28.0

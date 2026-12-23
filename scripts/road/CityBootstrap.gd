@@ -14,6 +14,7 @@ func _ready() -> void:
 
 	_build_almaty_city_network()
 	AlmatyArchitectureFactory.build_alatau_mountains_backdrop(self)
+	LandmarkFactory.koktobe_cable_car(self)
 	AutodromeBuilder.build_autodrome(self, Vector3(210.0, 0.0, 0.0))
 	# v8.7: тысячи мелких деталей → несколько сеток на квартал (быстро на телефонах)
 	var merged := StaticMeshMerger.merge_city(self)
@@ -153,7 +154,7 @@ func _build_almaty_city_network() -> void:
 	# v8.3: внешние кварталы — у крайних улиц больше нет пустого поля с одной стороны
 	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 1.5, 0.0, -step * 0.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.SOVIET_MICRODISTRICT, 180.0)
 	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 1.5, 0.0, step * 0.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.MODERN_BUSINESS_ALMATY, 90.0)
-	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 0.5, 0.0, step * 1.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.GOLDEN_SQUARE_STALINKA, 180.0)
+	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 0.5, 0.0, step * 1.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.PANFILOV_PARK)
 	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(step * 0.5, 0.0, step * 1.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.SOVIET_MICRODISTRICT, 90.0)
 	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 1.5, 0.0, step * 1.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.MODERN_BUSINESS_ALMATY, 270.0)
 	AlmatyArchitectureFactory.build_distant_skyline(self, Vector3(40.0, 0.0, 20.0))

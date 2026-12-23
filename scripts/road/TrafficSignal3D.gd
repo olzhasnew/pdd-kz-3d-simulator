@@ -87,6 +87,7 @@ func _head(fixed: Node3D, c: Vector3, k: float, with_timer: bool) -> void:
 	var white := _mat(Color(0.94, 0.95, 0.96), 0.5)
 	# Щит: белая кайма и чёрное поле — светофор читается на фоне неба, домов и деревьев
 	_box(fixed, c + Vector3(0, 0, -0.045) * k, Vector3(0.74, 1.46, 0.02) * k, white)
+	_box(fixed, c + Vector3(0, 0, -0.062) * k, Vector3(0.74, 1.46, 0.016) * k, _mat(Color(0.20, 0.21, 0.23), 0.7))
 	_box(fixed, c + Vector3(0, 0, -0.03) * k, Vector3(0.66, 1.38, 0.025) * k, black)
 	_box(fixed, c + Vector3(0, 0, 0.05) * k, Vector3(0.42, 1.22, 0.16) * k, black)
 	for i in range(3):
