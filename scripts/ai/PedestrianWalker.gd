@@ -46,6 +46,7 @@ func _ready() -> void:
 
 # v8.11: начать маршрут заново (CityLife переносит далёких пешеходов на улицы рядом с игроком)
 func assign(a: Vector3, b: Vector3, cw: CrosswalkTrigger) -> void:
+	held = false
 	if crosswalk:
 		crosswalk._on_body_exited(self)
 	point_a = a
@@ -53,6 +54,28 @@ func assign(a: Vector3, b: Vector3, cw: CrosswalkTrigger) -> void:
 	crosswalk = cw
 	_path.clear()
 	begin()
+
+# v8.12: проверка «Пешеходный переход». Человек ждёт у края, пока ученик не выедет на улицу,
+# и выходит, когда до него ещё достаточно далеко, чтобы спокойно остановиться.
+var held := false
+
+func wait_for_player(at_a: bool) -> void:
+	_on_a_side = at_a
+	_path.clear()
+	_set_present(true)
+	global_position = _curb(at_a)
+	look_at(global_position + _across() * (1.0 if at_a else -1.0), Vector3.UP)
+	phase = Phase.WAIT_AT_CURB
+	_look_t = 0.0
+	held = true
+
+func cross_now() -> void:
+	held = false
+	if phase != Phase.WAIT_AT_CURB:
+		return
+	phase = Phase.CROSSING
+	_path = [_curb(not _on_a_side)]
+	_on_a_side = not _on_a_side
 
 func begin() -> void:
 	global_position = point_a
@@ -309,6 +332,8 @@ func _nearest_corner(corners: Array, v: Vector2) -> int:
 
 # Выходит на переход, только если никто не мчится прямо на него
 func _can_start_crossing() -> bool:
+	if held:
+		return false
 	if crosswalk and crosswalk.is_regulated_by_traffic_light and not crosswalk.pedestrian_light_is_green and not is_blind:
 		return false
 	if crosswalk and crosswalk.is_regulated_by_traffic_light and not is_blind:

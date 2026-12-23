@@ -75,6 +75,11 @@ var _mirror_timer: float = 3.0
 var _sight_panel: PanelContainer = null
 var _sight_label: Label = null
 var _sight_timer: float = 0.0
+# v8.12: карточка проверки ПДД на улице
+var _drill_panel: PanelContainer = null
+var _drill_label: Label = null
+var _drill_box: StyleBoxFlat = null
+var _drill_timer: float = 0.0
 
 func _ready() -> void:
 	if violation_popup: violation_popup.visible = false
@@ -163,6 +168,7 @@ func _ready() -> void:
 	if menu_button: menu_button.pressed.connect(_on_menu_pressed)
 	_build_city_drive_button()
 	_connect_sights.call_deferred()
+	_connect_drills.call_deferred()
 	_build_f1_hint()
 	if speed_label:
 		speed_label.add_theme_font_size_override("font_size", 28)
@@ -271,6 +277,47 @@ func _on_sight_opened(sight: Dictionary, opened_count: int, total: int) -> void:
 	_sight_timer = 9.0
 	_sight_panel.visible = true
 
+func _connect_drills() -> void:
+	var drills := get_tree().get_first_node_in_group("street_drills") as StreetDrills
+	if drills == null or GameSettings.current_mode != GameSettings.GameMode.FREE_DRIVE:
+		return # на экзамене подсказок нет, только сами ситуации
+	_drill_panel = PanelContainer.new()
+	_drill_panel.name = "DrillPanel"
+	_drill_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drill_box = StyleBoxFlat.new()
+	_drill_box.bg_color = Color(0.05, 0.09, 0.16, 0.88)
+	_drill_box.set_border_width_all(2)
+	_drill_box.set_corner_radius_all(10)
+	_drill_box.set_content_margin_all(9)
+	_drill_panel.add_theme_stylebox_override("panel", _drill_box)
+	_drill_label = Label.new()
+	_drill_label.add_theme_font_size_override("font_size", 16)
+	_drill_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_drill_panel.add_child(_drill_label)
+	_drill_panel.visible = false
+	add_child(_drill_panel)
+	# на компьютере — справа под баллами, на телефоне место выбирает _layout_touch_hud
+	_drill_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	_drill_panel.offset_left = -312.0
+	_drill_panel.offset_right = -16.0
+	_drill_panel.offset_top = -272.0
+	_drill_panel.offset_bottom = -192.0
+	drills.drill_started.connect(func(title: String, task: String):
+		_show_drill(tr("Проверка: %s\n%s") % [title, task], Color(0.35, 0.70, 1.0), 7.0))
+	drills.drill_finished.connect(func(passed: bool, title: String, done_count: int, total: int):
+		if not passed:
+			_show_drill(tr("✖ Не пройдено: %s\nБыло нарушение. Проедьте этот участок ещё раз.") % title, Color(1.0, 0.40, 0.32), 6.0)
+		elif done_count >= total:
+			_show_drill(tr("✔ Вы прошли все проверки ПДД в городе: %d из %d!") % [done_count, total], Color(0.30, 0.90, 0.45), 10.0)
+		else:
+			_show_drill(tr("✔ Пройдено: %s\nПроверки: %d из %d") % [title, done_count, total], Color(0.30, 0.90, 0.45), 4.5))
+
+func _show_drill(text: String, color: Color, seconds: float) -> void:
+	_drill_label.text = text
+	_drill_box.border_color = color
+	_drill_timer = seconds
+	_drill_panel.visible = true
+
 func _build_f1_hint() -> void:
 	_f1_hint = Label.new()
 	_f1_hint.name = "F1Hint"
@@ -304,6 +351,10 @@ func _update_compact_hud(delta: float) -> void:
 		_sight_timer -= delta
 		if _sight_timer <= 0.0 or PddManager.is_in_replay:
 			_sight_panel.visible = false
+	if _drill_panel and _drill_panel.visible:
+		_drill_timer -= delta
+		if _drill_timer <= 0.0 or PddManager.is_in_replay:
+			_drill_panel.visible = false
 	# Панель инструктора — только пока есть свежее указание
 	if instructor_label and instructor_label.get_parent() is Control:
 		_instr_timer -= delta
@@ -370,7 +421,7 @@ func _layout_touch_hud() -> void:
 		msg.position.x = maxf(scr.x * 0.5 - half, x + speed_size.x + 8.0)
 		msg.size.x = minf(scr.x * 0.5 + half, right) - msg.position.x
 
-	for panel: Control in [instr, violation_popup, _sight_panel]:
+	for panel: Control in [violation_popup, _drill_panel, instr, _sight_panel]:
 		if panel and panel.visible:
 			var h := maxf(44.0, panel.get_combined_minimum_size().y)
 			_place(panel, Rect2(msg.position.x, y, msg.size.x, h))

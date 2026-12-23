@@ -167,6 +167,18 @@ func _physics_process(delta: float) -> void:
 		else:
 			_move_to(lane, 0.0)
 
+# Поворачивает или собирается повернуть налево — прямо не поедет
+func is_turning() -> bool:
+	var lane := get_parent() as LanePath
+	if lane == null:
+		return false
+	if lane.has_meta("link"):
+		return lane.speed_limit_kmh < 25.0
+	return _next_lane != null and lane.next_is_left.has(_next_lane)
+
+func get_speed_ms() -> float:
+	return _current_speed_ms
+
 func _move_to(lane: LanePath, at: float) -> void:
 	if _lc_state != LaneChangeState.NONE:
 		_cancel_lane_change()
@@ -193,7 +205,7 @@ func _yield_speed(delta: float, lane: LanePath, lane_len: float, free_speed: flo
 	if _next_lane == null or is_emergency:
 		return free_speed
 	var is_left: bool = lane.next_is_left.has(_next_lane)
-	if not (is_left or lane.end_must_yield or lane.end_is_roundabout):
+	if not (is_left or lane.end_must_yield or lane.end_equal or lane.end_is_roundabout):
 		return free_speed
 	var room := lane_len - 5.0 - body_half - progress
 	if room < -0.6 or room > 22.0:
@@ -201,7 +213,7 @@ func _yield_speed(delta: float, lane: LanePath, lane_len: float, free_speed: flo
 	if _tick % SCAN_EVERY == 0:
 		_hold_busy = _junction_busy(lane, is_left)
 	# перед знаком STOP останавливаемся всегда
-	var must_stop := lane.end_must_yield and _hold_time < 0.8
+	var must_stop := lane.end_full_stop and _hold_time < 0.8
 	if (_hold_busy or must_stop) and _hold_time < HOLD_MAX_S:
 		if _current_speed_ms < 0.6 and room < 3.0:
 			_hold_time += delta
@@ -230,6 +242,8 @@ func _junction_busy(lane: LanePath, is_left: bool) -> bool:
 			return true
 		if lane.end_must_yield and absf(dot) < 0.6 and before > -7.0 and before < 30.0 and absf(side) < 8.0:
 			return true
+		if lane.end_equal and vf.dot(global_transform.basis.x) < -0.7 and before > -5.0 and before < 22.0 and absf(side) < 8.0:
+			return true # помеха справа
 	return false
 
 # [положение, скорость] всех машин, кроме себя

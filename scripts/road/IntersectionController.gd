@@ -158,17 +158,22 @@ func _check_right_of_way(player_body: Node3D, telemetry: CarTelemetry) -> void:
 			)
 			break
 
+		# тот, кто сам стоит и пропускает нас, помехой не считается
+		var bot := (traffic_car if traffic_car is TrafficCarAI else traffic_car.get_parent()) as TrafficCarAI
+		if bot and bot.get_speed_ms() < 1.5:
+			continue
+
 		var traffic_forward := -traffic_car.global_transform.basis.z.normalized()
 		# встречная машина на той же второстепенной дороге преимущества не имеет
 		var opposite := main_road_is_ew and absf(traffic_forward.x) < 0.7
 		if not opposite and traffic_forward.dot(-to_traffic.normalized()) > 0.5 and not telemetry.is_stopped:
-			var right_side := Vector3.UP.cross(_entry_forward).normalized()
+			var right_side := _entry_forward.cross(Vector3.UP).normalized()
 			var is_on_right := to_traffic.normalized().dot(right_side) > 0.35
 
 			if priority_mode == PriorityMode.GIVE_WAY:
 				PddManager.register_violation(
 					"FAILED_GIVE_WAY",
-					tr("п. 13.10 ПДД РК"),
+					tr("п. 101 ПДД РК"),
 					tr("Не уступил дорогу ТС на главной дороге"),
 					TrafficViolation.Severity.CRITICAL
 				)
@@ -176,7 +181,7 @@ func _check_right_of_way(player_body: Node3D, telemetry: CarTelemetry) -> void:
 			elif priority_mode == PriorityMode.EQUAL_ROADS and is_on_right:
 				PddManager.register_violation(
 					"RIGHT_HAND_RULE",
-					tr("п. 13.12 ПДД РК"),
+					tr("п. 103 ПДД РК"),
 					tr("Не уступил дорогу ТС справа («помеха справа»)"),
 					TrafficViolation.Severity.CRITICAL
 				)

@@ -36,6 +36,10 @@ func turns_at(node: Vector2i, dir: int) -> Array:
 func control_at(node: Vector2i, dir: int) -> int:
 	if node in CityMap.STOP_NODES:
 		return Ctl.STOP_SIGN if dir % 2 == 0 else Ctl.MAIN_ROAD
+	if node in CityMap.GIVE_WAY_NODES:
+		return Ctl.GIVE_WAY if dir % 2 == 0 else Ctl.MAIN_ROAD
+	if node in CityMap.EQUAL_NODES:
+		return Ctl.EQUAL_ROADS
 	return Ctl.TRAFFIC_LIGHT
 
 func build_junctions() -> void:
@@ -47,11 +51,13 @@ func build_junctions() -> void:
 			var mode := IntersectionController.PriorityMode.SIGNALIZED
 			if n == CityMap.ROUNDABOUT:
 				mode = IntersectionController.PriorityMode.ROUNDABOUT_ENTRY
-			elif n in CityMap.STOP_NODES:
+			elif n in CityMap.STOP_NODES or n in CityMap.GIVE_WAY_NODES:
 				mode = IntersectionController.PriorityMode.GIVE_WAY
+			elif n in CityMap.EQUAL_NODES:
+				mode = IntersectionController.PriorityMode.EQUAL_ROADS
 			var waffle := n in [Vector2i(4, 3), Vector2i(3, 2), Vector2i(1, 4), Vector2i(3, 1)]
 			var c := RoadTileGenerator.build_intersection(parent, "Inter_%d_%d" % [ix, iz], CityMap.node_pos(ix, iz), instructor, mode, waffle)
-			c.main_road_is_ew = n in CityMap.STOP_NODES
+			c.main_road_is_ew = n in CityMap.STOP_NODES or n in CityMap.GIVE_WAY_NODES
 			junctions[n] = c
 
 # Особенности отдельных участков: лимит, автобусная полоса, парковочный карман
@@ -78,6 +84,9 @@ static func _spec(axis: String, ix: int, iz: int) -> Dictionary:
 				s["parking"] = ix == CityMap.COL_ABYLAI
 			5:
 				s["limit"] = 80.0
+	s["drill"] = CityMap.drill_at(axis, ix, iz)
+	if s["drill"] == "school":
+		s["limit"] = 40.0
 	return s
 
 func build_streets() -> void:
@@ -101,6 +110,7 @@ func build_streets() -> void:
 				"back_control": control_at(from_node, back),
 				"turns": turns_at(to_node, dir),
 				"back_turns": turns_at(from_node, back),
+				"drill": spec["drill"],
 			})
 		roads[tile] = r
 		register(r, to_node, dir)
@@ -131,7 +141,10 @@ func link_all() -> void:
 			lane.next_lanes = targets
 			lane.end_node_center = CityMap.node_pos(node.x, node.y)
 			lane.end_is_roundabout = node == CityMap.ROUNDABOUT
-			lane.end_must_yield = control_at(node, dir) == Ctl.STOP_SIGN
+			var ctl := control_at(node, dir)
+			lane.end_must_yield = ctl == Ctl.STOP_SIGN or ctl == Ctl.GIVE_WAY
+			lane.end_full_stop = ctl == Ctl.STOP_SIGN
+			lane.end_equal = ctl == Ctl.EQUAL_ROADS
 
 func traffic_lights() -> TrafficLightController:
 	var lights := TrafficLightController.new()

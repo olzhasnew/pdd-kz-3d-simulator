@@ -11,12 +11,14 @@ const LABEL_COL := Color(0.80, 0.88, 0.96, 0.95)
 
 var _lines: Array = []
 var _sights: Array[Dictionary] = []
+var _drills := {}
 
 func _ready() -> void:
 	clip_contents = true
 	_lines = CityMap.map_lines()
 	if GameSettings.current_mode == GameSettings.GameMode.FREE_DRIVE:
 		_sights = CityMap.sights()
+		_drills = StreetDrills.all_drills()
 
 func _process(_delta: float) -> void:
 	queue_redraw()
@@ -45,6 +47,9 @@ func _draw() -> void:
 		draw_circle(rp, 6.0, Color(0.15, 0.55, 1.0))
 		draw_string(font, rp + Vector2(-3, 3.5), tr("Р"), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.95, 0.95, 0.2))
 
+	# проверки ПДД: синяя точка — впереди, зелёная — пройдена
+	for key in _drills:
+		draw_circle(origin + _drills[key][0] * PX_PER_M, 2.6, Color(0.30, 0.90, 0.45) if StreetDrills.done.has(key) else Color(0.35, 0.70, 1.0))
 	for s in _sights:
 		var sp: Vector2 = origin + s["pos"] * PX_PER_M
 		if SightsTracker.opened.has(s["id"]):

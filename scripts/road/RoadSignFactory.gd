@@ -18,7 +18,10 @@ enum SignType {
 	RAILWAY_BARRIER_1_1,
 	RAILWAY_SINGLE_TRACK_1_3_1,
 	MAIN_ROAD_2_1,
-	SPEED_80
+	SPEED_80,
+	SPEED_50,
+	NO_STOPPING_3_27,
+	EQUAL_ROADS_1_6
 }
 
 static var _texture_cache: Dictionary = {}
@@ -120,6 +123,12 @@ static func _svg_for(t: SignType) -> String:
 			return _wrap(ring + zero + "<circle cx='36' cy='57' r='8.5' fill='none' stroke='#111' stroke-width='7'/><path d='M28 57q0-18 14-23' fill='none' stroke='#111' stroke-width='7'/>")
 		SignType.SPEED_80:
 			return _wrap(ring + zero + "<circle cx='36' cy='42' r='7' fill='none' stroke='#111' stroke-width='6.5'/><circle cx='36' cy='57.5' r='8.5' fill='none' stroke='#111' stroke-width='6.5'/>")
+		SignType.SPEED_50:
+			return _wrap(ring + zero + "<path d='M46 35H31l-2 14q3-2 7-2 9 0 9 9t-10 9q-5 0-8-4' fill='none' stroke='#111' stroke-width='6.5'/>")
+		SignType.NO_STOPPING_3_27:
+			return _wrap("<circle cx='50' cy='50' r='42' fill='%s' stroke='%s' stroke-width='12'/><path d='M22 22 78 78M78 22 22 78' stroke='%s' stroke-width='11'/>" % [BLUE, RED, RED])
+		SignType.EQUAL_ROADS_1_6:
+			return _wrap(TRI + "<path d='M36 44 64 74M64 44 36 74' stroke='#111' stroke-width='9'/>")
 		SignType.MAIN_ROAD_2_1:
 			return _wrap("<path d='M50 2 98 50 50 98 2 50z' fill='#fff' stroke='#222' stroke-width='1.5'/><path d='M50 20 80 50 50 80 20 50z' fill='#f8c613'/>")
 		SignType.STOP_2_5:

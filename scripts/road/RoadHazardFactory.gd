@@ -130,3 +130,36 @@ static func spawn_speed_bump(parent: Node3D, pos: Vector3, width: float = 15.0, 
 		root.add_child(mi)
 		x += seg_w
 		idx += 1
+
+# v8.12: заглохшая машина в правой полосе — мигает аварийкой, за ней стоит знак аварийной остановки.
+# Машина смотрит туда же, куда едет поток: в локальную −Z.
+static func spawn_broken_car(parent: Node3D, pos: Vector3) -> void:
+	var car := StaticBody3D.new()
+	car.position = pos
+	car.add_to_group("obstacles")
+	car.add_to_group("roadworks") # боты объезжают её так же, как ремонт дороги
+	parent.add_child(car)
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.85, 1.4, 4.35)
+	col.shape = box
+	col.position.y = 0.72
+	car.add_child(col)
+	car.add_child(VehicleModelFactory.parked_body("sedan", Color(0.80, 0.82, 0.85)))
+	var hazard := HazardBlinker.new()
+	car.add_child(hazard)
+
+	# Знак аварийной остановки за 15 м до машины (п. 45 ПДД РК)
+	var tri := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.75, 0.75)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = RoadSignFactory.svg_texture("<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><path d='M50 10 92 84H8z' fill='#ffd9d2' stroke='#d5121e' stroke-width='15' stroke-linejoin='round'/></svg>", 1.28)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.emission_enabled = true
+	m.emission = Color(0.5, 0.05, 0.03)
+	quad.material = m
+	tri.mesh = quad
+	tri.position = pos + Vector3(0.0, 0.40, 15.0)
+	parent.add_child(tri)
