@@ -32,6 +32,7 @@ static func spawn_traffic_vehicle(lane: LanePath, start_ratio: float, v_type: Ve
 	else:
 		body_len = _build_detailed_mesh(bot, v_type, custom_color)
 
+	bot.body_half = body_len * 0.5
 	# Фронтальный сенсор дистанции и светофоров
 	var ray := RayCast3D.new()
 	ray.position = Vector3(0.0, 0.72, -body_len * 0.5 - 0.15)

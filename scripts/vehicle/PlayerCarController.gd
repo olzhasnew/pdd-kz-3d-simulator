@@ -66,8 +66,8 @@ var _no_lights_dist: float = 0.0
 const GRACE_DISTANCE_M := 35.0
 
 # v8.1.3: страховка от вылета за карту и переворота
-const MAP_MIN := Vector2(-200.0, -260.0) # (x, z)
-const MAP_MAX := Vector2(300.0, 290.0)
+const MAP_MIN := CityMap.MAP_MIN - Vector2(4.0, 4.0) # (x, z)
+const MAP_MAX := CityMap.MAP_MAX + Vector2(4.0, 4.0)
 var _safe_xform: Transform3D = Transform3D.IDENTITY
 var _has_safe_xform: bool = false
 var _safe_timer: float = 0.0

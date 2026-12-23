@@ -5,21 +5,27 @@ extends RefCounted
 
 # Стрелы разметки 1.18; рисуются остриём вверх = вперёд по ходу движения
 const ARROW_STRAIGHT := "M46 250V84H30L56 20l26 64H66v166z"
+const ARROW_RIGHT_ONLY := "M42 170V140q0-24 24-24h18V92l36 34-36 34v-24H70q-8 0-8 8v26z"
 const ARROW_RIGHT_BRANCH := "M60 196V150q0-22 22-22h2v-20l36 32-36 32v-20q-6 0-6 8v36z"
 
-static func dress_street(root: Node3D, road_w: float, length: float, bus_lane: bool, crosswalk: bool, parking: bool) -> void:
+# Половина улицы (движение к −Z): стрелы, буква «А», тактильная плитка
+static func dress_direction(half: Node3D, road_w: float, length: float, bus_lane: bool, crosswalk: bool, turns: Array, at_junction: bool) -> void:
 	var lane := road_w / 4.0
 	var stop_z := -length * 0.5 + 4.5
-	# Две стрелы на каждую полосу: перед стоп-линией и заранее. Направления те же, что проверяет инструктор:
-	# правая — прямо и направо, левая — прямо и налево
-	for z in [stop_z + 7.5, stop_z + 24.0]:
-		if not bus_lane:
-			_decal(root, Vector3(lane * 1.5, 0.021, z), Vector2(1.9, 4.4), _arrow_mat(false))
-		_decal(root, Vector3(lane * 0.5, 0.021, z), Vector2(1.9, 4.4), _arrow_mat(true))
+	# Две стрелы на каждую полосу: перед стоп-линией и заранее. Направления те же, что проверяет инструктор
+	if at_junction:
+		for z in [stop_z + 7.5, stop_z + 24.0]:
+			if not bus_lane:
+				_decal(half, Vector3(lane * 1.5, 0.021, z), Vector2(1.9, 4.4), _arrow_mat(turns[0]))
+			_decal(half, Vector3(lane * 0.5, 0.021, z), Vector2(1.9, 4.4), _arrow_mat(turns[1]))
 	if bus_lane:
 		for z in [stop_z + 10.0, 2.0, length * 0.5 - 9.0]:
-			_decal(root, Vector3(lane * 1.5, 0.021, z), Vector2(1.7, 3.0), _letter_mat())
+			_decal(half, Vector3(lane * 1.5, 0.021, z), Vector2(1.7, 3.0), _letter_mat())
+	if crosswalk:
+		_tactile(half, road_w, -length * 0.5 + 2.0)
 
+static func dress_street(root: Node3D, road_w: float, length: float, parking: bool) -> void:
+	var lane := road_w / 4.0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(String(root.name))
 	for k in range(3):
@@ -37,8 +43,6 @@ static func dress_street(root: Node3D, road_w: float, length: float, bus_lane: b
 			continue
 		for z in [-18.0, 14.0]:
 			_decal(root, Vector3(side * (road_w * 0.5 - 0.58), 0.012, z), Vector2(0.42, 0.9), _grate_mat())
-	if crosswalk:
-		_tactile(root, road_w, -length * 0.5 + 2.0)
 
 # Жёлтая тактильная плитка и мостик через арык там, где пешеход ступает на переход
 static func _tactile(root: Node3D, road_w: float, z: float) -> void:
@@ -76,9 +80,20 @@ static func _tex_mat(key: String, svg: String, cut: bool, rough: float = 0.6, me
 	_res[key] = m
 	return m
 
-static func _arrow_mat(left: bool) -> StandardMaterial3D:
-	var flip := "transform='translate(112 0) scale(-1 1)'" if left else ""
-	return _tex_mat("arrow%s" % left, "<svg xmlns='http://www.w3.org/2000/svg' width='112' height='260'><g %s fill='#f2f2ee'><path d='%s' transform='translate(-14 0)'/><path d='%s' transform='translate(-10 0)'/></g></svg>" % [flip, ARROW_STRAIGHT, ARROW_RIGHT_BRANCH], true)
+# mask — разрешённые направления полосы (LanePath.TurnDirection)
+static func _arrow_mat(mask: int) -> StandardMaterial3D:
+	mask &= LanePath.TurnDirection.STRAIGHT | LanePath.TurnDirection.LEFT | LanePath.TurnDirection.RIGHT
+	var body := ""
+	if mask & LanePath.TurnDirection.STRAIGHT:
+		body = "<path d='%s'/>" % ARROW_STRAIGHT
+	else:
+		body = "<path d='M46 250V166h20v84z'/>"
+	if mask & LanePath.TurnDirection.RIGHT:
+		body += "<path d='%s' transform='translate(4 0)'/>" % (ARROW_RIGHT_BRANCH if mask & LanePath.TurnDirection.STRAIGHT else ARROW_RIGHT_ONLY)
+	if mask & LanePath.TurnDirection.LEFT:
+		body += "<path d='%s' transform='translate(108 0) scale(-1 1)'/>" % (ARROW_RIGHT_BRANCH if mask & LanePath.TurnDirection.STRAIGHT else ARROW_RIGHT_ONLY)
+	# остриё ветки уходит до ±60 от оси, поэтому поле шире стрелы
+	return _tex_mat("arrow%d" % mask, "<svg xmlns='http://www.w3.org/2000/svg' width='128' height='260'><g fill='#f2f2ee' transform='translate(%d 0)'>%s</g></svg>" % [0 if mask & LanePath.TurnDirection.RIGHT else (16 if mask & LanePath.TurnDirection.LEFT else 8), body], true)
 
 static func _letter_mat() -> StandardMaterial3D:
 	return _tex_mat("letterA", "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='210'><path d='M46 5h28l42 200H92l-9-48H37l-9 48H4zM41 134h38L60 38z' fill='#f2f2ee' fill-rule='evenodd'/></svg>", true)

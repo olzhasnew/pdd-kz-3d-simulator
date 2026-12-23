@@ -11,7 +11,12 @@ enum CrossingPhase {
 
 @export var open_duration: float = 13.0
 @export var closing_duration: float = 4.2
-@export var train_duration: float = 8.5
+@export var train_duration: float = 10.0
+
+# v8.11: пути продлены на запад — перед ними стоит вокзал Алматы-2
+const TRAIN_START_X := -215.0
+const TRAIN_SPEED := 34.0
+const TRACK_WEST := -210.0
 @export var opening_duration: float = 3.2
 
 var current_phase: CrossingPhase = CrossingPhase.OPEN_LUNAR
@@ -91,7 +96,7 @@ func _advance_phase() -> void:
 			_phase_timer = train_duration
 			if _train_root:
 				_train_root.visible = true
-				_train_root.position.x = -115.0
+				_train_root.position.x = TRAIN_START_X
 		CrossingPhase.CLOSED_TRAIN_PASSING:
 			current_phase = CrossingPhase.OPENING
 			_phase_timer = opening_duration
@@ -146,8 +151,8 @@ func _animate_signals_and_audio(delta: float) -> void:
 func _animate_train(delta: float) -> void:
 	if not _train_root or not _train_root.visible:
 		return
-	# Поезд КТЖ движется с запада (-X) на восток (+X) со скоростью ~28 м/с (~100 км/ч)
-	_train_root.position.x += 28.0 * delta
+	# Поезд КТЖ движется с запада (-X) на восток (+X) со скоростью ~34 м/с (~120 км/ч)
+	_train_root.position.x += TRAIN_SPEED * delta
 
 func _check_player_waiting_and_tracks(delta: float) -> void:
 	var player := PddManager.player_node as PlayerCarController
@@ -209,7 +214,7 @@ func _on_approach_bypass_entered(body: Node3D) -> void:
 	if not telemetry or not telemetry.current_lane:
 		return
 	# Выезд на полосу встречного движения в зоне ж/д переезда для объезда шлагбаума/очереди (Раздел 15, п. 3)
-	if telemetry.current_lane.lane_type == LanePath.LaneType.ONCOMING:
+	if telemetry.is_against_traffic():
 		PddManager.register_violation(
 			"RAILWAY_ONCOMING_BYPASS",
 			tr("Раздел 15, п. 3 / Раздел 11, п. 5 ПДД РК"),
@@ -265,28 +270,29 @@ func _make_stop_line(pos: Vector3, width: float) -> StopLineTrigger:
 	return st
 
 func _build_railway_geometry() -> void:
-	var track_len := 220.0
+	var track_len := 110.0 - TRACK_WEST
+	var track_mid := (110.0 + TRACK_WEST) * 0.5
 	var gravel_m := _mat(Color(0.36, 0.34, 0.32), 0.95)
 	var wood_m := _mat(Color(0.28, 0.20, 0.14), 0.9)
 	var rail_m := _mat(Color(0.55, 0.58, 0.62), 0.35, 0.8)
 	var deck_m := _mat(Color(0.24, 0.25, 0.27), 0.85)
 
 	# Щебеночная насыпь слева и справа от автодороги
-	_box(self, Vector3(-62.5, 0.04, 0.0), Vector3(105.0, 0.14, 4.6), gravel_m)
+	_box(self, Vector3((TRACK_WEST - 10.0) * 0.5, 0.04, 0.0), Vector3(-10.0 - TRACK_WEST, 0.14, 4.6), gravel_m)
 	_box(self, Vector3(62.5, 0.04, 0.0), Vector3(105.0, 0.14, 4.6), gravel_m)
 	# Резинокордовый настил переезда на проезжей части
 	_box(self, Vector3(0.0, 0.02, 0.0), Vector3(16.0, 0.05, 4.2), deck_m)
 
 	# Шпалы вдоль путей
-	var sx := -105.0
+	var sx := TRACK_WEST + 1.0
 	while sx <= 105.0:
 		if absf(sx) > 8.2:
 			_box(self, Vector3(sx, 0.11, 0.0), Vector3(0.28, 0.12, 2.7), wood_m)
 		sx += 1.25
 
 	# Стальные рельсы (колея 1520 мм — стандарт РК / КТЖ!)
-	_box(self, Vector3(0.0, 0.06, -0.76), Vector3(track_len, 0.10, 0.10), rail_m)
-	_box(self, Vector3(0.0, 0.06, 0.76), Vector3(track_len, 0.10, 0.10), rail_m)
+	_box(self, Vector3(track_mid, 0.06, -0.76), Vector3(track_len, 0.10, 0.10), rail_m)
+	_box(self, Vector3(track_mid, 0.06, 0.76), Vector3(track_len, 0.10, 0.10), rail_m)
 
 	# Шлагбаумы и ж/д светофоры с южной (+X, +Z) и северной (-X, -Z) сторон
 	_barrier_south_pivot = _build_barrier_and_signal(Vector3(8.2, 0.0, 5.2), 0.0, 1.0)
@@ -358,7 +364,7 @@ func _build_ktz_train() -> void:
 	_train_root = Node3D.new()
 	_train_root.name = "KTZ_Train_Almaty"
 	_train_root.visible = false
-	_train_root.position = Vector3(-115.0, 0.16, 0.0)
+	_train_root.position = Vector3(TRAIN_START_X, 0.16, 0.0)
 	add_child(_train_root)
 
 	# Фирменная ливрея КТЖ (Қазақстан Темір Жолы): небесно-синий кузов + золотисто-желтая полоса!

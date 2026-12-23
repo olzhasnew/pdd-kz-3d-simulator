@@ -8,7 +8,9 @@ extends Node3D
 
 const COLORS := [Color(1.0, 0.03, 0.05), Color(1.0, 0.66, 0.02), Color(0.05, 1.0, 0.42)]
 const DIM := [Color(0.17, 0.03, 0.03), Color(0.17, 0.11, 0.02), Color(0.02, 0.14, 0.07)]
-const VIS_RANGE := 260.0
+# на телефоне перекрёстков в кадре много, а сигнал дальше 150 м всё равно не разобрать
+static func vis_range() -> float:
+	return 150.0 if GameSettings.graphics_quality == GameSettings.GraphicsQuality.LOW else 260.0
 
 var _lit: Array[Node3D] = [null, null, null]
 var _timers: Array[Label3D] = []
@@ -38,6 +40,10 @@ func set_signal(lights: Array, secs: int, timer_color: int, ped_go: bool, ped_da
 	if _ped_green:
 		_ped_green.visible = ped_go and not ped_dark
 		_ped_red.visible = not ped_go
+	# v8.11: цифры видно с 75 м; перерисовывать их каждую секунду у девяноста светофоров по всему городу — рывок кадра
+	var player := PddManager.player_node as Node3D
+	if player and is_instance_valid(player) and global_position.distance_to(player.global_position) > 110.0:
+		return
 	if secs != _shown_secs or timer_color != _shown_color:
 		_shown_secs = secs
 		_shown_color = timer_color
@@ -75,10 +81,10 @@ func _build(far_z: float, road_w: float) -> void:
 		var z := -4.05
 		_ped_post(fixed, Vector3(0.0, 0, z), -90.0, steel)
 		_ped_post(fixed, Vector3(-road_w - 2.6, 0, z), 90.0, steel)
-	StaticMeshMerger.merge_direct(fixed, VIS_RANGE)
+	StaticMeshMerger.merge_direct(fixed, vis_range())
 	for n in _lit + [_ped_red, _ped_green]:
 		if n:
-			StaticMeshMerger.merge_direct(n, VIS_RANGE)
+			StaticMeshMerger.merge_direct(n, vis_range())
 			for c in n.get_children():
 				(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

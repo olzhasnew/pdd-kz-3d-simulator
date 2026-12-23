@@ -92,7 +92,7 @@ environment = SubResource("Environment_1")
 [node name="SmoothFollowCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target_car")]
 current = true
 fov = 68.0
-far = 750.0
+far = 1400.0
 script = ExtResource("10_cam")
 target_car = NodePath("../PlayerCar")
 

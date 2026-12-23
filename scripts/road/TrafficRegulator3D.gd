@@ -26,7 +26,7 @@ var _cycle_sequence: Array[Dictionary] = [
 	{"gesture": Gesture.HAND_UP,           "yaw": 90.0},  # Смена фазы (всем стоять!)
 	{"gesture": Gesture.RIGHT_ARM_FORWARD, "yaw": 90.0},  # Левым боком к Югу (Абылай хана во все стороны), грудью к Востоку (только направо)
 	{"gesture": Gesture.HAND_UP,           "yaw": 0.0},   # Смена фазы
-	{"gesture": Gesture.ARMS_SIDE,         "yaw": 0.0},   # Боком к Запад-Восток (Гоголя едет прямо и направо, Абылай хана стоит — грудь/спина!)
+	{"gesture": Gesture.ARMS_SIDE,         "yaw": 0.0},   # Боком к Запад-Восток (Толе би едет прямо и направо, Абылай хана стоит — грудь/спина!)
 	{"gesture": Gesture.HAND_UP,           "yaw": 180.0}, # Смена фазы
 	{"gesture": Gesture.RIGHT_ARM_FORWARD, "yaw": 0.0},   # Грудью к Югу (Абылай хана ТОЛЬКО направо!), левым боком к Востоку
 	{"gesture": Gesture.HAND_UP,           "yaw": 90.0}   # Смена фазы

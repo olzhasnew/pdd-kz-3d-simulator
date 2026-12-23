@@ -40,7 +40,20 @@ const BYPASS_SHIFT_M := -3.4 # влево (по ходу движения) — �
 const PLAYER_SCAN_RANGE_M := 26.0
 const PLAYER_SCAN_HALF_WIDTH_M := 2.1
 
+# v8.11: выбор пути на перекрёстке, уступить дорогу, другие машины и пешеходы впереди
+var body_half: float = 2.2
+var _next_lane: LanePath = null
+var _hold_time: float = 0.0
+var _hold_busy: bool = false
+var _link_blocked: float = 0.0
+var _ahead := {}
+var _tick: int = 0
+const SCAN_EVERY := 5
+const HOLD_MAX_S := 9.0
+
 func _ready() -> void:
+	add_to_group("city_bots")
+	_tick = randi() % SCAN_EVERY
 	loop = false
 	rotation_mode = PathFollow3D.ROTATION_ORIENTED
 	add_to_group("traffic")
@@ -61,6 +74,14 @@ func _physics_process(delta: float) -> void:
 	if not lane or not lane.curve:
 		return
 
+	_tick += 1
+	var on_link := lane.has_meta("link")
+	var lane_len := lane.curve.get_baked_length()
+	if not on_link and _next_lane == null and progress > lane_len - 32.0 and not lane.next_lanes.is_empty():
+		_next_lane = lane.next_lanes.pick_random()
+	if _tick % SCAN_EVERY == 0:
+		_scan_road_users(on_link)
+
 	var density_mult := 0.72 if (GameSettings.traffic_density == GameSettings.TrafficDensity.RUSH_HOUR and not is_emergency) else 1.0
 	var base_target_ms := (lane.speed_limit_kmh * desired_speed_factor * density_mult) / 3.6
 	var target_speed_ms := base_target_ms
@@ -70,13 +91,15 @@ func _physics_process(delta: float) -> void:
 	if _bypass_phase != 0:
 		_process_bypass(delta, sense, base_target_ms)
 		return
-	if _blocked_by_player_time > 3.2 and _lc_state == LaneChangeState.NONE and _can_start_bypass(lane):
+	if _blocked_by_player_time > 3.2 and not on_link and _lc_state == LaneChangeState.NONE and _can_start_bypass(lane):
 		_bypass_phase = 1
 		_bypass_t = 0.0
 		_bypass_end_progress = lane.curve.get_closest_offset(lane.to_local(PddManager.player_node.global_position)) + 8.0
 		return
 	if sense["stop_for_signal"]:
-		target_speed_ms = 0.0
+		# плавно подкатываемся к стоп-линии, а не встаём за 10 м до неё
+		target_speed_ms = minf(base_target_ms, sqrt(2.0 * 4.0 * maxf(0.0, float(sense["distance_m"]) - 1.4)))
+		if target_speed_ms < 0.6: target_speed_ms = 0.0
 		_blocked_patience = 0.0
 		if _lc_state == LaneChangeState.SIGNALING:
 			_cancel_lane_change()
@@ -111,6 +134,13 @@ func _physics_process(delta: float) -> void:
 		if _lc_state == LaneChangeState.SHIFTING and not sense["stop_for_signal"] and target_speed_ms < base_target_ms * 0.5:
 			target_speed_ms = maxf(target_speed_ms, base_target_ms * 0.75)
 
+	if not on_link:
+		target_speed_ms = minf(target_speed_ms, _yield_speed(delta, lane, lane_len, base_target_ms))
+	elif sense["obstacle_ahead"] and _current_speed_ms < 0.5:
+		_link_blocked += delta
+	else:
+		_link_blocked = maxf(0.0, _link_blocked - delta * 0.5)
+
 	var is_braking := target_speed_ms < _current_speed_ms - 0.5 or target_speed_ms == 0.0
 	if brake_light_material:
 		brake_light_material.emission_energy_multiplier = 4.2 if is_braking else (1.8 if GameSettings.is_dark_time() else 0.6)
@@ -119,17 +149,135 @@ func _physics_process(delta: float) -> void:
 	_current_speed_ms = move_toward(_current_speed_ms, target_speed_ms, rate * delta)
 	progress += _current_speed_ms * delta
 
-	if progress_ratio >= 0.99:
-		if _lc_state != LaneChangeState.NONE:
-			_cancel_lane_change()
-		if lane.next_lanes.size() > 0:
-			var next_lane: LanePath = lane.next_lanes.pick_random()
-			reparent(next_lane, false)
-			progress = 0.0
-			h_offset = 0.0
+	if on_link:
+		if progress >= lane_len - 0.05:
+			var target_lane: LanePath = lane.next_lanes[0]
+			var enter_at := float(get_meta("enter_at", 0.0))
+			_move_to(target_lane, enter_at)
+	elif _next_lane:
+		var link := lane.link_to(_next_lane)
+		if progress >= float(link["exit_at"]):
+			var over := progress - float(link["exit_at"])
+			set_meta("enter_at", link["enter_at"])
+			_move_to(link["path"], over)
+	elif progress >= lane_len - 0.05:
+		# тупик (вокзал, верх подъёма): дальше машина появится на другой улице
+		if CityLife.instance:
+			CityLife.instance.relocate_bot(self)
 		else:
-			progress = 0.0
-			h_offset = 0.0
+			_move_to(lane, 0.0)
+
+func _move_to(lane: LanePath, at: float) -> void:
+	if _lc_state != LaneChangeState.NONE:
+		_cancel_lane_change()
+	if get_parent() != lane:
+		reparent(lane, false)
+	h_offset = 0.0
+	progress = at
+	_next_lane = null
+	_hold_time = 0.0
+	_link_blocked = 0.0
+	_ahead = {}
+
+# Переставить машину на другую улицу (вдали от игрока)
+func relocate(lane: LanePath, at: float) -> void:
+	_bypass_phase = 0
+	_bypass_t = 0.0
+	_blocked_by_player_time = 0.0
+	_move_to(lane, at)
+	_current_speed_ms = lane.speed_limit_kmh * desired_speed_factor / 3.6 * 0.7
+	reset_physics_interpolation()
+
+# Левый поворот уступает встречным, знак STOP — главной дороге, въезд на кольцо — тем, кто уже на нём
+func _yield_speed(delta: float, lane: LanePath, lane_len: float, free_speed: float) -> float:
+	if _next_lane == null or is_emergency:
+		return free_speed
+	var is_left: bool = lane.next_is_left.has(_next_lane)
+	if not (is_left or lane.end_must_yield or lane.end_is_roundabout):
+		return free_speed
+	var room := lane_len - 5.0 - body_half - progress
+	if room < -0.6 or room > 22.0:
+		return free_speed
+	if _tick % SCAN_EVERY == 0:
+		_hold_busy = _junction_busy(lane, is_left)
+	# перед знаком STOP останавливаемся всегда
+	var must_stop := lane.end_must_yield and _hold_time < 0.8
+	if (_hold_busy or must_stop) and _hold_time < HOLD_MAX_S:
+		if _current_speed_ms < 0.6 and room < 3.0:
+			_hold_time += delta
+		var v := sqrt(2.0 * 4.0 * maxf(0.0, room))
+		return minf(free_speed, v if v > 0.6 else 0.0)
+	return free_speed
+
+func _junction_busy(lane: LanePath, is_left: bool) -> bool:
+	var c := lane.end_node_center
+	var my_fwd := -global_transform.basis.z
+	for u in _road_users():
+		var vel: Vector3 = u[1]
+		var speed := vel.length()
+		if speed < 1.0:
+			continue
+		var rel: Vector3 = u[0] - c
+		if absf(rel.x) > 34.0 or absf(rel.z) > 34.0:
+			continue
+		var vf := vel / speed
+		var before := -rel.dot(vf) # сколько метров ей до центра перекрёстка
+		var side := rel.dot(my_fwd)
+		if lane.end_is_roundabout and Vector2(rel.x, rel.z).length() < 8.8:
+			return true
+		var dot := vf.dot(my_fwd)
+		if is_left and not lane.end_is_roundabout and dot < -0.7 and before > -5.0 and before < 28.0 and absf(rel.dot(global_transform.basis.x)) < 8.0:
+			return true
+		if lane.end_must_yield and absf(dot) < 0.6 and before > -7.0 and before < 30.0 and absf(side) < 8.0:
+			return true
+	return false
+
+# [положение, скорость] всех машин, кроме себя
+func _road_users() -> Array:
+	var out := []
+	for n in get_tree().get_nodes_in_group("city_bots"):
+		if n != self:
+			var b := n as TrafficCarAI
+			out.append([b.global_position, -b.global_transform.basis.z * b._current_speed_ms])
+	var player := PddManager.player_node as RigidBody3D
+	if player and is_instance_valid(player):
+		out.append([player.global_position, player.linear_velocity])
+	return out
+
+# Луч сенсора упирается в зоны «зебры» и перекрёстка и не видит, что за ними. Поэтому машины и пешеходов
+# прямо перед собой ищем ещё и по расстоянию.
+func _scan_road_users(on_link: bool) -> void:
+	_ahead = {}
+	var fwd := -global_transform.basis.z.normalized()
+	var right := global_transform.basis.x.normalized()
+	var best := 99.0
+	if _link_blocked < 5.0:
+		for n in get_tree().get_nodes_in_group("city_bots"):
+			var b := n as TrafficCarAI
+			if b == self:
+				continue
+			var rel := b.global_position - global_position
+			var along := rel.dot(fwd)
+			if along < 0.5 or along > 24.0 or absf(rel.dot(right)) > 1.8 or absf(rel.y) > 3.0:
+				continue
+			if (-b.global_transform.basis.z).dot(fwd) < -0.2:
+				continue
+			var gap := maxf(0.0, along - body_half - b.body_half)
+			if gap < best:
+				best = gap
+				_ahead = {"obstacle_ahead": true, "can_overtake": not on_link, "distance_m": gap, "lead_speed_ms": b._current_speed_ms, "is_player": false}
+	for n in get_tree().get_nodes_in_group("pedestrians"):
+		var p := n as Node3D
+		if p == null or not p.visible:
+			continue
+		var rel := p.global_position - global_position
+		var along := rel.dot(fwd)
+		if along < 0.5 or along > 16.0 or absf(rel.dot(right)) > 2.0:
+			continue
+		var gap := maxf(0.0, along - body_half - 0.4)
+		if gap < best:
+			best = gap
+			_ahead = {"obstacle_ahead": true, "can_overtake": false, "distance_m": gap, "lead_speed_ms": 0.0, "is_player": false}
 
 func _try_initiate_lane_change(current_lane: LanePath) -> void:
 	if current_lane.parallel_lanes.is_empty() or not current_lane.curve:
@@ -226,6 +374,7 @@ func _process_lane_change(delta: float, _current_lane: LanePath) -> void:
 			if target and target.curve:
 				reparent(target, false)
 				h_offset = 0.0
+				_next_lane = null
 				progress = target.curve.get_closest_offset(target.to_local(final_world))
 
 func _cancel_lane_change() -> void:
@@ -264,6 +413,9 @@ func _update_emergency_siren(delta: float) -> void:
 
 func _scan_ahead() -> Dictionary:
 	var ray := _scan_ray()
+	if not _ahead.is_empty() and not ray["stop_for_signal"] and (not ray["obstacle_ahead"] or float(_ahead["distance_m"]) < float(ray["distance_m"])):
+		for k in _ahead:
+			ray[k] = _ahead[k]
 	var pl := {}
 	_scan_player(pl)
 	if pl.is_empty() or ray["stop_for_signal"]:
@@ -292,7 +444,7 @@ func _scan_ray() -> Dictionary:
 	result["distance_m"] = hit_dist
 
 	if collider is StopLineTrigger:
-		if is_emergency:
+		if is_emergency or (get_parent() as LanePath).has_meta("link"):
 			return result
 		var bot_fwd := -global_transform.basis.z.normalized()
 		if collider.is_blocked_for_approach(bot_fwd):
@@ -318,9 +470,12 @@ func _scan_ray() -> Dictionary:
 			return result
 
 		if collider.is_in_group("traffic"):
+			var parent_bot := collider.get_parent() as TrafficCarAI
+			# встречную в повороте и «сцепившихся» на перекрёстке не ждём бесконечно
+			if parent_bot and (parent_bot.global_transform.basis.z.dot(global_transform.basis.z) < -0.2 or _link_blocked > 5.0):
+				return result
 			result["obstacle_ahead"] = true
 			result["can_overtake"] = true
-			var parent_bot := collider.get_parent() as TrafficCarAI
 			if parent_bot:
 				result["lead_speed_ms"] = parent_bot._current_speed_ms
 			return result
