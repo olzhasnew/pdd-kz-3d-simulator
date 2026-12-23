@@ -525,6 +525,31 @@ func _apply_stability(_delta: float) -> void:
 # Тормоз, зажатый с ходу до полной остановки, остаётся тормозом — у светофора машина назад не покатится.
 var _prev_down_pressed := false
 var _pedal_reverse := false # R включён педалью «вниз» (а не клавишей [F]) — педали меняются местами
+# Есть ли препятствие вплотную спереди/сзади (стена здания, машина, столб) — три луча на высоте бампера
+func _front_blocked() -> bool:
+	return _probe_bumper(1.0)
+
+func _rear_blocked() -> bool:
+	return _probe_bumper(-1.0)
+
+func _probe_bumper(dir_sign: float) -> bool:
+	var col := get_node_or_null("CollisionShape3D") as CollisionShape3D
+	var half_len := 2.2
+	var half_w := 0.8
+	if col and col.shape is BoxShape3D:
+		half_len = (col.shape as BoxShape3D).size.z * 0.5
+		half_w = (col.shape as BoxShape3D).size.x * 0.5 - 0.1
+	var space := get_world_3d().direct_space_state
+	for x in [-half_w, 0.0, half_w]:
+		var from := to_global(Vector3(x, 0.65, dir_sign * (half_len - 0.3)))
+		var to := to_global(Vector3(x, 0.65, dir_sign * (half_len + 0.55)))
+		var q := PhysicsRayQueryParameters3D.create(from, to)
+		q.exclude = [get_rid()]
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty() and absf((hit["normal"] as Vector3).y) < 0.6:
+			return true # вертикальная поверхность, а не дорога/склон
+	return false
+
 func _auto_reverse_pedals(up: float, down: float) -> Vector2:
 	var down_pressed := down > 0.3
 	var down_edge := down_pressed and not _prev_down_pressed
@@ -537,7 +562,10 @@ func _auto_reverse_pedals(up: float, down: float) -> Vector2:
 		return Vector2(up, down) # R по клавише [F]: газ [W] везёт назад, как раньше
 	var standing := telemetry != null and telemetry.speed_kmh < 1.5
 	if current_gear > 0:
-		if standing and down_edge and up < 0.1:
+		# v8.10.1: упёрлись в здание/машину — [↓] сразу везёт назад, без отпускания и повторного нажатия.
+		# Прижатая к стене машина ещё «дрожит» (1–3 км/ч), поэтому раньше R не включалась вовсе.
+		var against_wall := down_pressed and up < 0.1 and telemetry != null and telemetry.speed_kmh < 4.0 and _front_blocked()
+		if (standing and down_edge and up < 0.1) or against_wall:
 			current_gear = -1
 			auto_display_gear = -1
 			_pedal_reverse = true
@@ -546,7 +574,7 @@ func _auto_reverse_pedals(up: float, down: float) -> Vector2:
 			show_hint(tr("Передача R — задний ход: держите [↓]/[S]. Вперёд — [↑]/[W]"), 2.5)
 		else:
 			return Vector2(up, down)
-	elif standing and up > 0.3 and down < 0.1:
+	elif (standing or (telemetry != null and telemetry.speed_kmh < 4.0 and _rear_blocked())) and up > 0.3 and down < 0.1:
 		current_gear = 1
 		auto_display_gear = 1
 		if AudioVoiceManager:
