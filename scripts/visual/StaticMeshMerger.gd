@@ -39,7 +39,7 @@ static func merge_tree(root: Node3D) -> int:
 				st.begin(Mesh.PRIMITIVE_TRIANGLES)
 				groups[key] = {"st": st, "mat": mat, "shadow": mi.cast_shadow}
 				order.append(key)
-			(groups[key]["st"] as SurfaceTool).append_from(_colored(mesh, s, tint), 0, xf)
+			(groups[key]["st"] as SurfaceTool).append_from(_colored(mesh, s, tint, _uses_vertex_color(mat)), 0, xf)
 		merged.append(mi)
 	if merged.size() < 2:
 		return 0
@@ -90,7 +90,7 @@ static func merge_direct(parent: Node3D, vis_range: float = 0.0) -> int:
 				st.begin(Mesh.PRIMITIVE_TRIANGLES)
 				groups[key] = {"st": st, "mat": mat}
 				order.append(key)
-			(groups[key]["st"] as SurfaceTool).append_from(_colored(mi.mesh, s, tint), 0, mi.transform)
+			(groups[key]["st"] as SurfaceTool).append_from(_colored(mi.mesh, s, tint, _uses_vertex_color(mat)), 0, mi.transform)
 		merged.append(mi)
 	if merged.size() < 2:
 		return 0
@@ -126,25 +126,37 @@ static func merge_levels(root: Node3D, vis_range: float = 0.0) -> void:
 # Сетка-источник с цветом вершин (кэш: одна и та же коробка одного цвета встречается сотни раз)
 static var _color_cache := {}
 
-static func _colored(mesh: Mesh, surface: int, tint: Color) -> ArrayMesh:
-	var key := "%d_%d_%s" % [mesh.get_rid().get_id(), surface, tint.to_html()]
+static func _colored(mesh: Mesh, surface: int, tint: Color, keep_colors: bool = false) -> ArrayMesh:
+	var key := "%d_%d_%s_%s" % [mesh.get_rid().get_id(), surface, tint.to_html(), keep_colors]
 	if _color_cache.has(key):
 		return _color_cache[key]
 	var arrays := mesh.surface_get_arrays(surface)
 	var n: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	var cols := PackedColorArray()
-	cols.resize(n)
-	cols.fill(tint)
-	arrays[Mesh.ARRAY_COLOR] = cols
+	# Уже слитая сетка (например, припаркованная машина) несёт свои цвета вершин — их не затираем
+	if arrays[Mesh.ARRAY_COLOR] == null or not keep_colors:
+		var cols := PackedColorArray()
+		cols.resize(n)
+		cols.fill(tint)
+		arrays[Mesh.ARRAY_COLOR] = cols
 	arrays[Mesh.ARRAY_TANGENT] = null
 	if arrays[Mesh.ARRAY_TEX_UV] == null:
 		var uvs := PackedVector2Array()
 		uvs.resize(n)
 		arrays[Mesh.ARRAY_TEX_UV] = uvs
+	# SurfaceTool теряет сетки без индексов, если в той же группе есть сетки с индексами
+	if arrays[Mesh.ARRAY_INDEX] == null:
+		var idx := PackedInt32Array()
+		idx.resize(n)
+		for i in range(n):
+			idx[i] = i
+		arrays[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	_color_cache[key] = am
 	return am
+
+static func _uses_vertex_color(mat: Material) -> bool:
+	return mat is StandardMaterial3D and (mat as StandardMaterial3D).vertex_color_use_as_albedo
 
 static func clear_cache() -> void:
 	_color_cache.clear()

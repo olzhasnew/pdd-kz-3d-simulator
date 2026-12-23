@@ -6,7 +6,7 @@ extends Node3D
 # (его видно, когда стоишь у самой стоп-линии) и пешеходные светофоры с человечками.
 # Узел стоит у стоп-линии справа от дороги; локальная +Z смотрит на подъезжающего водителя.
 
-const COLORS := [Color(1.0, 0.10, 0.07), Color(1.0, 0.70, 0.04), Color(0.05, 1.0, 0.42)]
+const COLORS := [Color(1.0, 0.03, 0.05), Color(1.0, 0.66, 0.02), Color(0.05, 1.0, 0.42)]
 const DIM := [Color(0.17, 0.03, 0.03), Color(0.17, 0.11, 0.02), Color(0.02, 0.14, 0.07)]
 const VIS_RANGE := 260.0
 
@@ -153,10 +153,10 @@ static func _glow(c: Color) -> StandardMaterial3D:
 		m.roughness = 0.4
 		m.emission_enabled = true
 		m.emission = c
-		m.emission_energy_multiplier = 2.2 if GameSettings.is_dark_time() else 1.7
+		m.emission_energy_multiplier = 2.0 if GameSettings.is_dark_time() else 1.1
 		m.disable_fog = true
 		_res[key] = m
-	(_res[key] as StandardMaterial3D).emission_energy_multiplier = 2.2 if GameSettings.is_dark_time() else 1.7
+	(_res[key] as StandardMaterial3D).emission_energy_multiplier = 2.0 if GameSettings.is_dark_time() else 1.1
 	return _res[key]
 
 static func _halo(i: int) -> StandardMaterial3D:

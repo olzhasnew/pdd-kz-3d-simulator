@@ -102,7 +102,7 @@ static func _thin(parent: Node3D, pos: Vector3, sz: Vector3, m: Material) -> voi
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 
-# --- Припаркованная легковушка (простая, но узнаваемая) ---
+# --- Припаркованная легковушка ---
 const CAR_COLORS := [
 	Color(0.92, 0.92, 0.94), Color(0.08, 0.08, 0.10), Color(0.55, 0.57, 0.60), Color(0.62, 0.10, 0.10),
 	Color(0.12, 0.24, 0.48), Color(0.80, 0.80, 0.78), Color(0.30, 0.32, 0.30), Color(0.70, 0.55, 0.30)
@@ -113,35 +113,9 @@ static func parked_car(parent: Node3D, pos: Vector3, yaw_deg: float, col: Color)
 	c.position = pos
 	c.rotation_degrees.y = yaw_deg
 	parent.add_child(c)
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = col
-	paint.metallic = 0.5
-	paint.roughness = 0.3
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.10, 0.14, 0.18)
-	glass.metallic = 0.6
-	glass.roughness = 0.1
-	var tire := AlmatyArchitectureFactory._mat(Color(0.07, 0.07, 0.08), 0.9)
-	_thin(c, Vector3(0, 0.62, 0), Vector3(1.78, 0.62, 4.3), paint)
-	_thin(c, Vector3(0, 1.12, 0.25), Vector3(1.58, 0.5, 2.3), glass)
-	_thin(c, Vector3(0, 1.38, 0.25), Vector3(1.5, 0.06, 2.1), paint)
-	var lamp_f := AlmatyArchitectureFactory._mat(Color(0.95, 0.95, 0.9), 0.3)
-	var lamp_r := AlmatyArchitectureFactory._mat(Color(0.7, 0.05, 0.05), 0.3)
-	for sx in [-0.65, 0.65]:
-		_thin(c, Vector3(sx, 0.72, -2.16), Vector3(0.38, 0.14, 0.04), lamp_f)
-		_thin(c, Vector3(sx, 0.75, 2.16), Vector3(0.38, 0.14, 0.04), lamp_r)
-		for sz in [-1.35, 1.35]:
-			var wmi := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.33
-			cm.bottom_radius = 0.33
-			cm.height = 0.24
-			cm.radial_segments = 12
-			cm.material = tire
-			wmi.mesh = cm
-			wmi.position = Vector3(sx * 1.32, 0.33, sz)
-			wmi.rotation_degrees.z = 90.0
-			c.add_child(wmi)
+	# тип кузова зависит от цвета и места — ряд не выглядит копиями одной машины
+	var kinds := ["sedan", "hatch", "suv", "sedan"]
+	c.add_child(VehicleModelFactory.parked_body(kinds[int(absf(pos.x * 3.1 + pos.z * 1.7)) % 4], col))
 	AlmatyArchitectureFactory._add_box_collision(c, Transform3D(Basis(), Vector3(0, 0.8, 0)), Vector3(1.8, 1.3, 4.3))
 
 # Ряд машин на парковке с асфальтовой площадкой и разметкой

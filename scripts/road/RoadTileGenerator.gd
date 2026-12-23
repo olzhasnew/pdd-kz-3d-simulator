@@ -28,8 +28,10 @@ static func build_straight_road(
 	_create_street_lamps(root, total_width, length)
 
 	# Двойная сплошная 1.3 — в Казахстане постоянная разметка белая (жёлтая — только временная)
-	_create_marking_line(root, Vector3(-0.18, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
-	_create_marking_line(root, Vector3(0.18, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
+	# v8.10: у перекрёстка разметка обрывается у стоп-линии, а не идёт поперёк «зебры»
+	var mark_len := length - 4.5
+	_create_marking_line(root, Vector3(-0.18, 0.015, 2.25), 0.12, mark_len, Color(0.96, 0.96, 0.94))
+	_create_marking_line(root, Vector3(0.18, 0.015, 2.25), 0.12, mark_len, Color(0.96, 0.96, 0.94))
 	# Сплошная по краю проезжей части (1.2)
 	_create_marking_line(root, Vector3(total_width * 0.5 - 0.25, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
 	_create_marking_line(root, Vector3(-total_width * 0.5 + 0.25, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
@@ -50,7 +52,7 @@ static func build_straight_road(
 		true
 	)
 	if has_bus_lane:
-		_create_marking_line(root, Vector3(LANE_WIDTH, 0.018, 0.0), 0.25, length, Color(1.0, 0.65, 0.0))
+		_create_marking_line(root, Vector3(LANE_WIDTH, 0.018, 2.25), 0.25, mark_len, Color(1.0, 0.65, 0.0))
 		RoadSignFactory.spawn_sign(root, Vector3(total_width * 0.5 + 1.0, 0.0, length * 0.35), RoadSignFactory.SignType.BUS_LANE_5_9, true)
 		AlmatyArchitectureFactory.spawn_bus_stop(root, Vector3(total_width * 0.5 + 1.8, 0.05, 8.0))
 
@@ -220,27 +222,9 @@ static func _spawn_parked_obstacle_car(parent: Node3D, pos: Vector3, col_paint: 
 	col.position.y = 0.72
 	car_sb.add_child(col)
 
-	var p_mat := StandardMaterial3D.new()
-	p_mat.albedo_color = col_paint
-	p_mat.metallic = 0.35
-	p_mat.roughness = 0.3
-	var body_mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1.82, 0.68, 4.30)
-	bm.material = p_mat
-	body_mi.mesh = bm
-	body_mi.position.y = 0.56
-	car_sb.add_child(body_mi)
-
-	var cab_mi := MeshInstance3D.new()
-	var cm := BoxMesh.new()
-	cm.size = Vector3(1.56, 0.52, 2.15)
-	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color(0.12, 0.16, 0.22)
-	cm.material = gm
-	cab_mi.mesh = cm
-	cab_mi.position = Vector3(0, 1.14, 0.0)
-	car_sb.add_child(cab_mi)
+	var body := VehicleModelFactory.parked_body("sedan" if col_paint.b > col_paint.r else "hatch", col_paint)
+	body.set_meta("no_merge", true)
+	car_sb.add_child(body)
 
 static func build_intersection(
 	parent: Node3D,
@@ -472,8 +456,8 @@ static func _create_marking_line(parent: Node3D, pos: Vector3, width: float, len
 	parent.add_child(mesh_inst)
 
 static func _create_dashed_line(parent: Node3D, x_offset: float, length: float, color: Color) -> void:
-	var z := -length * 0.5 + 4.0
-	while z < length * 0.5 - 4.0:
+	var z := -length * 0.5 + 7.5
+	while z < length * 0.5 - 2.0:
 		_create_marking_line(parent, Vector3(x_offset, 0.015, z), 0.14, 3.0, color)
 		z += 7.0
 
