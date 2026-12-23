@@ -798,6 +798,8 @@ static func build_distant_skyline(parent: Node3D, center: Vector3) -> void:
 			# не закрываем Кок-Тобе и горы на юго-востоке
 			if pos.z > 200.0 and pos.x > 60.0:
 				continue
+			if pos.z > 270.0: # иначе дома торчат из склона гор
+				continue
 			var w := rng.randf_range(14.0, 30.0)
 			var d := rng.randf_range(12.0, 22.0)
 			var h := rng.randf_range(9.0, 28.0) + (18.0 if rng.randf() < 0.15 else 0.0)

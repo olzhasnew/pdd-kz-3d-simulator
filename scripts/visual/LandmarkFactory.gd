@@ -151,7 +151,7 @@ static func cathedral(root: Node3D, pos: Vector3) -> void:
 		fk.quad(Vector3(0, y, -16.85), 2.1, 4.4, Vector3(0, 0, -1), full)
 	fk.commit(b, win)
 	var dk := FacadeKit.new()
-	dk.quad(Vector3(0, 4.0, -16.86), 4.2, 5.6, Vector3(0, 0, -1), full)
+	dk.quad(Vector3(0, 4.0, -17.0), 4.2, 5.6, Vector3(0, 0, -1), full)
 	dk.commit(b, FacadeKit.picture_mat("arch_door", ARCH_DOOR))
 	for k in range(5):
 		CityDetailFactory._thin(b, Vector3(0, 0.12 + 0.24 * k, -19.0 + 0.42 * k), Vector3(8.0 - 0.3 * k, 0.24, 4.6 - 0.84 * k + 1.0), base)
