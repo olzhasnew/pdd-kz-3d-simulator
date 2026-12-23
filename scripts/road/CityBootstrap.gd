@@ -179,6 +179,10 @@ func _build_almaty_city_network() -> void:
 	_spawn_sergek_gantry("Сергек • ул. Сатпаева (40 км/ч)", Vector3(step * 0.5, 0.0, step), 90.0, 40.0, false)
 	_spawn_sergek_gantry("Сергек • пр. Аль-Фараби (80 км/ч)", Vector3(-step * 1.5, 0.0, step * 2.0), -90.0, 80.0, false)
 
+	_spawn_sergek_gantry("Сергек • пр. Сейфуллина (60 км/ч)", Vector3(-step * 2.0, 0.0, -step * 0.5), 180.0, 60.0, false)
+	_spawn_sergek_gantry("Сергек • пр. Абылай хана (60 км/ч)", Vector3(-step, 0.0, step * 0.5 - 12.0), 180.0, 60.0, false)
+	_spawn_sergek_gantry("Сергек • пр. Райымбека (Bus Lane)", Vector3(step * 0.5, 0.0, -step * 3.0), -90.0, 60.0, true)
+
 	# 8. Машины и пешеходы. Дальше их держит рядом с игроком CityLife.
 	var life := CityLife.new()
 	life.name = "CityLife"
@@ -189,10 +193,24 @@ func _build_almaty_city_network() -> void:
 			life.add_road(half)
 			if half["crosswalk"]:
 				life.add_crosswalk(half["crosswalk"])
+			if half.get("mid_crosswalk"):
+				life.add_crosswalk(half["mid_crosswalk"])
 			var node: Node3D = half["root"]
 			life.add_sidewalk(node.to_global(Vector3(11.5, 0.10, 24.0)), node.to_global(Vector3(11.5, 0.10, -24.0)))
 	_spawn_traffic(roads)
 	_spawn_diverse_almaty_npcs(step, roads)
+
+	# 9. Проверки ПДД на всех улицах
+	if GameSettings.current_mode in [GameSettings.GameMode.FREE_DRIVE, GameSettings.GameMode.CITY_EXAM]:
+		var rules := StreetRules.new()
+		rules.name = "StreetRules"
+		rules.roads = roads
+		rules.instructor = instructor
+		add_child(rules)
+		var drills := StreetDrills.new()
+		drills.name = "StreetDrills"
+		drills.roads = roads
+		add_child(drills)
 
 func _build_blocks() -> void:
 	const B := AlmatyArchitectureFactory.BlockDistrict
@@ -280,12 +298,8 @@ func _build_rail_avenue(back_turns: Array) -> Dictionary:
 	return r
 
 func _spawn_hazards(step: float) -> void:
-	# «Лежачие полицейские» у школы, ремонт дороги (1.23) и чёрный гололёд
-	RoadSignFactory.spawn_sign(self, Vector3(-68.0, 0.0, -step + 8.5), RoadSignFactory.SignType.CHILDREN_1_21, false, -90.0)
-	RoadSignFactory.spawn_sign(self, Vector3(-24.0, 0.0, -step - 8.5), RoadSignFactory.SignType.CHILDREN_1_21, false, 90.0)
-	RoadHazardFactory.spawn_speed_bump(self, Vector3(-56.0, 0.0, -step), 15.0, 90.0)
-	RoadHazardFactory.spawn_speed_bump(self, Vector3(-34.0, 0.0, -step), 15.0, 90.0)
-	RoadHazardFactory.spawn_roadworks_zone(self, Vector3(42.0, 0.0, -step + 5.6), -90.0)
+	# v8.12: школы, ремонт и переходы между перекрёстками ставит StreetDrillBuilder на каждом участке,
+	# здесь — только чёрный гололёд
 	if GameSettings.is_winter_season():
 		RoadHazardFactory.spawn_black_ice_patch(self, Vector3(-step + 3.75, 0.0, -24.0), 7.0, 14.0)
 		RoadHazardFactory.spawn_black_ice_patch(self, Vector3(step - 3.75, 0.0, 32.0), 7.0, 14.0)

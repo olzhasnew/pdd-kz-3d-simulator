@@ -24,6 +24,9 @@ const ROW_SATPAYEV := 4
 # Перекрёстки без светофора: главная дорога идёт с запада на восток, поперечная — под знаком STOP
 const STOP_NODES := [Vector2i(2, 3), Vector2i(0, 1)]
 const ROUNDABOUT := Vector2i(3, 3)
+# v8.12: «Уступите дорогу» (2.4) на поперечной улице и перекрёсток равнозначных дорог (1.6, помеха справа)
+const GIVE_WAY_NODES := [Vector2i(0, 2), Vector2i(0, 4)]
+const EQUAL_NODES := [Vector2i(1, 1)]
 
 const RAIL_Z := -345.0
 const RAIL_AVENUE_LEN := 105.0
@@ -90,6 +93,50 @@ static func segments() -> Array:
 			if has_node(ix, iz) and has_node(ix + 1, iz):
 				out.append(["ew", ix, iz])
 	return out
+
+# v8.12: что проверяет каждый участок. Строка — улица, столбцы — участки с севера на юг (проспекты)
+# или с запада на восток (улицы). Дорогу под проверку строит RoadTileGenerator, засчитывает StreetDrills.
+const NS_DRILLS := [
+	["crossing", "obstacle", "school", "no_stopping", "crossing"],
+	["obstacle", "crossing", "camera", "bus_lane", "crossing"],
+	["obstacle", "crossing", "no_stopping", "camera", "crossing"],
+	["crossing", "bus_lane", "crossing", "camera", "bus_lane"],
+	["bus_lane", "crossing", "camera", "crossing"],
+]
+const EW_DRILLS := [
+	["crossing", "bus_lane", "crossing", "camera"],
+	["school", "crossing", "obstacle", "crossing"],
+	["no_stopping", "crossing", "school", "obstacle"],
+	["crossing", "obstacle", "no_stopping", "crossing"],
+	["obstacle", "school", "limit", "camera"],
+	["no_stopping", "camera", "obstacle"],
+]
+
+# Середина «зебры» между перекрёстками: метров от середины участка по ходу основного направления
+const MID_CROSSING_Z := -4.0
+
+static func drill_at(axis: String, ix: int, iz: int) -> String:
+	return NS_DRILLS[ix][iz] if axis == "ns" else EW_DRILLS[iz][ix]
+
+# Где машина: {"kind": "junction", "node"} или {"kind": "street", "axis", "ix", "iz", "along", "side"}.
+# along — метры от середины участка на юг или восток, side — от оси улицы на восток или юг. Пусто — вне сетки улиц.
+static func locate(pos: Vector3, half_width: float = HALF_NODE) -> Dictionary:
+	if absf(pos.y) > 3.0:
+		return {}
+	for ix in range(XS.size()):
+		for iz in range(ZS.size()):
+			if has_node(ix, iz) and absf(pos.x - XS[ix]) <= HALF_NODE and absf(pos.z - ZS[iz]) <= HALF_NODE:
+				return {"kind": "junction", "node": Vector2i(ix, iz)}
+	for s in segments():
+		var a := node_pos(s[1], s[2])
+		var ns: bool = s[0] == "ns"
+		var b := node_pos(s[1], s[2] + 1) if ns else node_pos(s[1] + 1, s[2])
+		var rel := pos - (a + b) * 0.5
+		var along := rel.z if ns else rel.x
+		var side := rel.x if ns else rel.z
+		if absf(along) < ROAD_LEN * 0.5 and absf(side) <= half_width:
+			return {"kind": "street", "axis": s[0], "ix": s[1], "iz": s[2], "along": along, "side": side}
+	return {}
 
 # Все дороги отрезками на плане (для карт): [от, до, вид]; вид 0 — улица, 1 — подъём
 static func map_lines() -> Array:

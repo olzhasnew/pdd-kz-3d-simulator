@@ -67,6 +67,9 @@ func _check_sources() -> void:
 	for s in CityMap.sights():
 		_check_key(s["title"], "CityMap.sights")
 		_check_key(s["fact"], "CityMap.sights")
+	for t in load("res://scripts/road/StreetDrills.gd").texts().values():
+		_check_key(t[0], "StreetDrills")
+		_check_key(t[1], "StreetDrills")
 	for label in root.get_node("ProgressManager").PROTOCOL_LABELS:
 		_check_key(label, "ProgressManager.PROTOCOL_LABELS")
 

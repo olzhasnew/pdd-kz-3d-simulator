@@ -35,8 +35,16 @@ static func build_straight_road(
 	# Двойная сплошная 1.3 — в Казахстане постоянная разметка белая (жёлтая — только временная)
 	# v8.10: у перекрёстка разметка обрывается у стоп-линии, а не идёт поперёк «зебры»
 	var mark_len := length - 9.0
-	_create_marking_line(root, Vector3(-0.18, 0.015, 0.0), 0.12, mark_len, Color(0.96, 0.96, 0.94))
-	_create_marking_line(root, Vector3(0.18, 0.015, 0.0), 0.12, mark_len, Color(0.96, 0.96, 0.94))
+	var drill: String = opts.get("drill", "")
+	var center := [[0.0, mark_len]] # [середина, длина] отрезков осевой
+	if drill == "crossing": # у «зебры» между перекрёстками осевая прерывается
+		var gap := CityMap.MID_CROSSING_Z
+		var n := gap - 1.7 + mark_len * 0.5
+		var s := mark_len * 0.5 - gap - 1.7
+		center = [[gap - 1.7 - n * 0.5, n], [gap + 1.7 + s * 0.5, s]]
+	for c in center:
+		for x in [-0.18, 0.18]:
+			_create_marking_line(root, Vector3(x, 0.015, c[0]), 0.12, c[1], Color(0.96, 0.96, 0.94))
 	# Сплошная по краю проезжей части (1.2)
 	_create_marking_line(root, Vector3(total_width * 0.5 - 0.25, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
 	_create_marking_line(root, Vector3(-total_width * 0.5 + 0.25, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
@@ -57,6 +65,7 @@ static func build_straight_road(
 		opts.get("back_control", stop_control), opts.get("back_crosswalk", has_crosswalk), false, opts.get("back_turns", DEFAULT_TURNS))
 
 	StreetDetailFactory.dress_street(root, total_width, length, has_parallel_parking_bay)
+	main["mid_crosswalk"] = StreetDrillBuilder.build(root, back_half, drill, total_width)
 
 	main["root"] = root
 	main["back"] = back
@@ -89,6 +98,8 @@ static func _build_direction(half: Node3D, tile_name: String, street_title: Stri
 		AlmatyArchitectureFactory.spawn_bus_stop(half, Vector3(total_width * 0.5 + 1.8, 0.05, 8.0))
 	if speed_limit <= 40.0:
 		RoadSignFactory.spawn_sign(half, Vector3(total_width * 0.5 + 1.0, 0.0, length * 0.28), RoadSignFactory.SignType.SPEED_40)
+	elif speed_limit <= 50.0:
+		RoadSignFactory.spawn_sign(half, Vector3(total_width * 0.5 + 1.0, 0.0, length * 0.28), RoadSignFactory.SignType.SPEED_50)
 	elif speed_limit >= 80.0:
 		RoadSignFactory.spawn_sign(half, Vector3(total_width * 0.5 + 1.0, 0.0, length * 0.28), RoadSignFactory.SignType.SPEED_80)
 
@@ -105,6 +116,11 @@ static func _build_direction(half: Node3D, tile_name: String, street_title: Stri
 			RoadSignFactory.spawn_sign(half, Vector3(total_width * 0.5 + 0.9, 0.0, stop_z), RoadSignFactory.SignType.STOP_2_5)
 		StopLineTrigger.ControlType.MAIN_ROAD:
 			RoadSignFactory.spawn_sign(half, Vector3(total_width * 0.5 + 0.9, 0.0, stop_z), RoadSignFactory.SignType.MAIN_ROAD_2_1)
+		StopLineTrigger.ControlType.GIVE_WAY:
+			_create_yield_line(half, stop_z)
+			RoadSignFactory.spawn_sign(half, Vector3(total_width * 0.5 + 0.9, 0.0, stop_z), RoadSignFactory.SignType.GIVE_WAY_2_4)
+		StopLineTrigger.ControlType.EQUAL_ROADS:
+			RoadSignFactory.spawn_sign(half, Vector3(total_width * 0.5 + 0.9, 0.0, stop_z), RoadSignFactory.SignType.EQUAL_ROADS_1_6)
 
 	var cw_trigger: CrosswalkTrigger = null
 	if has_crosswalk:
@@ -499,6 +515,11 @@ static func _create_stop_line(parent: Node3D, pos: Vector3, width: float, c_type
 	col.shape = box
 	trigger.add_child(col)
 	return trigger
+
+# Прерывистая линия 1.13 «уступить дорогу» перед знаком 2.4
+static func _create_yield_line(parent: Node3D, z: float) -> void:
+	for i in range(6):
+		_create_marking_line(parent, Vector3(0.95 + i * 1.18, 0.018, z), 0.6, 0.45, Color.WHITE)
 
 static func _draw_waffle_box(parent: Node3D, box_size: float) -> void:
 	var yellow := Color(0.98, 0.82, 0.08)

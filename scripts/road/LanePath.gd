@@ -52,7 +52,9 @@ func get_lane_direction_at(world_pos: Vector3) -> Vector3:
 var next_is_left: Dictionary = {} # полоса → true, если это левый поворот
 var end_node_center: Vector3 = Vector3.INF # центр перекрёстка, куда приводит полоса
 var end_is_roundabout: bool = false
-var end_must_yield: bool = false # второстепенная дорога под знаком STOP
+var end_must_yield: bool = false # второстепенная дорога под знаком STOP или «Уступите дорогу»
+var end_full_stop: bool = false # знак STOP: сначала полная остановка
+var end_equal: bool = false # равнозначные дороги: уступить тому, кто справа
 var _links: Dictionary = {}
 
 # {path, exit_at, enter_at}: свернуть с полосы на exit_at метров, выехать на следующую на enter_at метров

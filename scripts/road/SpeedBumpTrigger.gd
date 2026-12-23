@@ -1,7 +1,7 @@
 class_name SpeedBumpTrigger
 extends Area3D
 
-@export var max_safe_kmh: float = 35.0
+@export var max_safe_kmh: float = 42.0 # у школы лимит 40
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)

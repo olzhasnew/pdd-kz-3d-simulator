@@ -105,6 +105,8 @@ func _physics_process(delta: float) -> bool:
 				if through < last_pos.size() * 0.6: _fail("too few bots get through junctions")
 				if worst_still > 48.0: _fail("a bot is stuck")
 				phase = 2
+				for p in get_nodes_in_group("pedestrians"): # дальше едем вслепую, людей с переходов убираем
+					p.free()
 				t = 0.0
 				_queue = _lanes().filter(func(l): return l.lane_id.ends_with("_left"))
 				_next_street()
