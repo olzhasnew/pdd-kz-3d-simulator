@@ -172,11 +172,25 @@ static func _can_tint(mat: Material) -> bool:
 
 static var _shared := {}
 
+# v8.10: шероховатость 0.80, 0.85 и 0.90 на глаз не отличить, а каждая — отдельный вызов отрисовки.
+# При слиянии округляем до трёх ступеней.
+const ROUGH_STEPS := [0.25, 0.55, 0.87]
+const METAL_STEPS := [0.0, 0.45]
+
+static func _step(v: float, steps: Array) -> float:
+	var best: float = steps[0]
+	for s in steps:
+		if absf(s - v) < absf(best - v):
+			best = s
+	return best
+
 static func _tinted_shared(src: StandardMaterial3D, key: String) -> StandardMaterial3D:
 	if _shared.has(key):
 		return _shared[key]
 	var m := src.duplicate() as StandardMaterial3D
 	m.albedo_color = Color.WHITE
+	m.roughness = _step(m.roughness, ROUGH_STEPS)
+	m.metallic = _step(m.metallic, METAL_STEPS)
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
 	_shared[key] = m
@@ -203,7 +217,7 @@ static func _mat_key(mat: Material, ignore_color: bool = false) -> String:
 		var m := mat as StandardMaterial3D
 		return "|".join([
 			"" if ignore_color else m.albedo_color.to_html(), str(m.albedo_texture.get_rid().get_id() if m.albedo_texture else 0),
-			"%.2f" % m.roughness, "%.2f" % m.metallic,
+			"%.2f" % (_step(m.roughness, ROUGH_STEPS) if ignore_color else m.roughness), "%.2f" % (_step(m.metallic, METAL_STEPS) if ignore_color else m.metallic),
 			str(m.emission_enabled), m.emission.to_html(), "%.2f" % m.emission_energy_multiplier,
 			str(m.emission_texture.get_rid().get_id() if m.emission_texture else 0),
 			str(m.transparency), str(m.uv1_triplanar), str(m.uv1_world_triplanar), str(m.uv1_scale),

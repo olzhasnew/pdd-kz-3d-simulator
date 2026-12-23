@@ -59,8 +59,9 @@ static func _rooftop_billboard(b: Node3D, base: Vector3, r: RandomNumberGenerato
 		AlmatyArchitectureFactory._box(b, base + Vector3(sx, 1.4, 0), Vector3(0.18, 2.8, 0.18), frame)
 	AlmatyArchitectureFactory._box(b, base + Vector3(0, 3.6, 0), Vector3(8.4, 2.6, 0.25), frame)
 	AlmatyArchitectureFactory._box(b, base + Vector3(0, 3.6, 0.14), Vector3(8.0, 2.3, 0.05), panel)
-	var texts := ["АЛМАТЫ", "АЛМА · 2026", "МЕДЕУ", "КӨКТӨБЕ"]
-	VehicleModelFactory.add_text(b, texts[r.randi() % 4], base + Vector3(0, 3.6, 0.17), 0.0, 1.25, AlmatyArchitectureFactory._mat(Color(0.97, 0.97, 0.97), 0.4))
+	var texts := ["АЛМАТЫ", "ШЫМБҰЛАҚ", "МЕДЕУ", "КӨКТӨБЕ"]
+	var t := VehicleModelFactory.add_text(b, texts[r.randi() % 4], base + Vector3(0, 3.6, 0.17), 0.0, 1.25, AlmatyArchitectureFactory._mat(Color(0.12, 0.13, 0.15) if c.get_luminance() > 0.55 else Color(0.97, 0.97, 0.97), 0.4))
+	t.scale = Vector3.ONE * minf(1.0, 7.0 / t.mesh.get_aabb().size.x) # надпись не вылезает за щит
 
 # --- Подъезд: дверь, козырёк, фонарь ---
 static func entrance(b: Node3D, x: float, z_face: float) -> void:
@@ -138,9 +139,10 @@ static func hedge(parent: Node3D, pos: Vector3, length: float, along_x: bool) ->
 	_thin(parent, pos + Vector3(0, 0.5, 0), sz, leaf)
 	# неровная живая верхушка
 	var rng := _rng(pos.x + length, pos.z)
-	for k in range(int(length / 0.9)):
-		var o := -length * 0.5 + 0.45 + 0.9 * k
-		AlmatyArchitectureFactory._leaf_blob(parent, pos + (Vector3(o, 0.68, 0) if along_x else Vector3(0, 0.68, o)), Vector3(0.62, 0.36, 0.52), leaf, rng)
+	var step := 0.9 if VisualMaterials._is_hq() else 1.7
+	for k in range(int(length / step)):
+		var o := -length * 0.5 + step * (0.5 + k)
+		AlmatyArchitectureFactory._leaf_blob(parent, pos + (Vector3(o, 0.68, 0) if along_x else Vector3(0, 0.68, o)), Vector3(0.62 * step / 0.9, 0.36, 0.52), leaf, rng)
 
 static func _no_grass(root: Node3D, r: Rect2) -> void:
 	var arr: Array = root.get_meta("no_grass", [])

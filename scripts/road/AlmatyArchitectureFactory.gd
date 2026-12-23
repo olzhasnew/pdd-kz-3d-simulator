@@ -65,7 +65,8 @@ static func build_almaty_block(parent: Node3D, center: Vector3, size_x: float, s
 	var tree_offsets := [-26.0, -10.0, 10.0, 26.0]
 	for idx in range(tree_offsets.size()):
 		var offset: float = tree_offsets[idx]
-		_spawn_tree(root, Vector3(offset, 0.1, -size_z * 0.44), idx % 3)
+		if district != BlockDistrict.PANFILOV_PARK or offset > 0.0: # буквы «АЛМАТЫ» не заслоняем
+			_spawn_tree(root, Vector3(offset, 0.1, -size_z * 0.44), idx % 3)
 		_spawn_tree(root, Vector3(offset, 0.1, size_z * 0.44), (idx + 1) % 3)
 
 	if district != BlockDistrict.PANFILOV_PARK:
@@ -767,8 +768,9 @@ static func build_distant_skyline(parent: Node3D, center: Vector3) -> void:
 	if GameSettings.is_dark_time():
 		mat.emission_enabled = true
 		mat.emission_texture = _skyline_window_texture(true)
-		mat.emission = Color(1.0, 0.85, 0.55)
-		mat.emission_energy_multiplier = 0.9
+		mat.emission = Color(1.0, 0.80, 0.48)
+		mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY # раньше цвет прибавлялся, и дома светились целиком
+		mat.emission_energy_multiplier = 0.45
 	box.material = mat
 	mm.mesh = box
 	var rng := RandomNumberGenerator.new()
@@ -807,7 +809,7 @@ static func _skyline_window_texture(glow: bool = false) -> ImageTexture:
 	for y in range(8, 26):
 		for x in range(6, 26):
 			if glow:
-				img.set_pixel(x, y, Color(1, 1, 1) if (x + y * 7) % 3 != 0 else Color.BLACK)
+				img.set_pixel(x, y, Color(1, 1, 1) if (x / 7 + y / 6 * 2) % 3 == 0 else Color.BLACK)
 			else:
 				img.set_pixel(x, y, Color(0.42, 0.50, 0.60))
 	return ImageTexture.create_from_image(img)
@@ -897,14 +899,16 @@ static func _leaf_blob(parent: Node3D, pos: Vector3, radii: Vector3, m: Standard
 		_core = SphereMesh.new()
 		_core.radius = 0.78
 		_core.height = 1.56
-		_core.radial_segments = 10
-		_core.rings = 5
+		_core.radial_segments = 8
+		_core.rings = 4
 		var r := RandomNumberGenerator.new()
 		r.seed = 7
 		for v in range(3):
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			var count := 34
+			# на телефоне карточек меньше, но они крупнее — крона такая же густая
+			var count := 34 if VisualMaterials._is_hq() else 20
+			var grow := 1.0 if VisualMaterials._is_hq() else 1.28
 			for i in range(count):
 				# равномерно по сфере (спираль Фибоначчи)
 				var y := 1.0 - 2.0 * (float(i) + 0.5) / count
@@ -915,7 +919,7 @@ static func _leaf_blob(parent: Node3D, pos: Vector3, radii: Vector3, m: Standard
 				side = side.rotated(face, r.randf() * TAU)
 				var up := face.cross(side)
 				var c := dir * r.randf_range(0.80, 0.98)
-				var h := r.randf_range(0.40, 0.56)
+				var h := r.randf_range(0.40, 0.56) * grow
 				var p := [c - side * h + up * h, c + side * h + up * h, c + side * h - up * h, c - side * h - up * h]
 				if (p[1] - p[0]).cross(p[2] - p[0]).dot(face) > 0.0:
 					p.reverse() # в Godot лицевая сторона — по часовой стрелке

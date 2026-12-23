@@ -36,7 +36,7 @@ static func dress_street(root: Node3D, road_w: float, length: float, bus_lane: b
 		if parking and side > 0.0:
 			continue
 		for z in [-18.0, 14.0]:
-			_decal(root, Vector3(side * (road_w * 0.5 - 0.06 - 0.25), 0.024, z), Vector2(0.42, 0.9), _grate_mat())
+			_decal(root, Vector3(side * (road_w * 0.5 - 0.58), 0.012, z), Vector2(0.42, 0.9), _grate_mat())
 	if crosswalk:
 		_tactile(root, road_w, -length * 0.5 + 2.0)
 

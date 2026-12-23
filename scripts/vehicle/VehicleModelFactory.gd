@@ -291,20 +291,98 @@ static func add_plate(root: Node3D, pos: Vector3, yaw_deg: float, with_text: boo
 
 # Плоский текст настоящей геометрией: сливается с кузовом, отдельного вызова отрисовки не требует
 static func add_text(root: Node3D, text: String, pos: Vector3, yaw_deg: float, height: float, mat: Material, depth: float = 0.0) -> MeshInstance3D:
-	var tm := TextMesh.new()
-	tm.text = text
-	tm.font_size = 32
-	tm.pixel_size = height / 23.0
-	tm.depth = depth
-	tm.curve_step = 4.0
-	tm.material = mat
 	var mi := MeshInstance3D.new()
-	mi.mesh = tm
+	mi.mesh = text_mesh(text, height, depth)
+	mi.set_surface_override_material(0, mat)
 	mi.position = pos
 	mi.rotation_degrees.y = yaw_deg
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
 	return mi
+
+static var _text_cache := {}
+const TEXT_PX := 32
+
+# Плоская или объёмная надпись одной сеткой, по центру точки привязки.
+# Букву «М» встроенный шрифт Godot не может превратить в сетку (контур пересекает сам себя, буква пропадает),
+# поэтому она собирается из четырёх брусков.
+static func text_mesh(text: String, height: float, depth: float) -> ArrayMesh:
+	var key := "%s|%.3f|%.3f" % [text, height, depth]
+	if _text_cache.has(key):
+		return _text_cache[key]
+	var px := height / 23.0
+	var font := ThemeDB.fallback_font
+	var total := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_PX).x
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var parts := text.replace("М", "\u0001М\u0001").split("\u0001", false)
+	var done := ""
+	for part in parts:
+		var x := (font.get_string_size(done, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_PX).x - total * 0.5) * px
+		if part == "М":
+			st.append_from(_letter_m(font.get_string_size("М", HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_PX).x, depth / px), 0, Transform3D(Basis.from_scale(Vector3(px, px, px)), Vector3(x, 0, 0)))
+		elif part.strip_edges() != "":
+			var tm := TextMesh.new()
+			tm.text = part
+			tm.font_size = TEXT_PX
+			tm.pixel_size = px
+			tm.depth = depth
+			tm.curve_step = 4.0
+			tm.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			st.append_from(tm, 0, Transform3D(Basis(), Vector3(x, 0, 0)))
+		done += part
+	var out := st.commit()
+	_text_cache[key] = out
+	return out
+
+# «М» в пикселях шрифта: две стойки и две диагонали
+static func _letter_m(adv: float, depth: float) -> ArrayMesh:
+	var ref := TextMesh.new() # по соседней букве узнаём высоту прописных и базовую линию
+	ref.text = "Н"
+	ref.font_size = TEXT_PX
+	ref.pixel_size = 1.0
+	ref.depth = 0.0
+	var box := ref.get_aabb()
+	var y0 := box.position.y
+	var y1 := box.end.y
+	var l := adv * 0.11
+	var r := adv * 0.89
+	var w := 3.0
+	var mid := adv * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q in [
+		[Vector2(l, y0), Vector2(l, y1), Vector2(l + w, y1), Vector2(l + w, y0)],
+		[Vector2(r - w, y0), Vector2(r - w, y1), Vector2(r, y1), Vector2(r, y0)],
+		[Vector2(l + w * 0.6, y1), Vector2(l + w * 1.75, y1), Vector2(mid + w * 0.5, y0), Vector2(mid - w * 0.5, y0)],
+		[Vector2(r - w * 1.75, y1), Vector2(r - w * 0.6, y1), Vector2(mid + w * 0.5, y0), Vector2(mid - w * 0.5, y0)]]:
+		var f: Array[Vector3] = []
+		for p in q:
+			f.append(Vector3(p.x, p.y, depth * 0.5))
+		_quad_facing(st, f[0], f[1], f[2], f[3], Vector3.BACK)
+		if depth > 0.0:
+			var back := Vector3(0, 0, -depth)
+			_quad_facing(st, f[0] + back, f[1] + back, f[2] + back, f[3] + back, Vector3.FORWARD)
+			var c := (f[0] + f[1] + f[2] + f[3]) * 0.25
+			for i in range(4):
+				var a := f[i]
+				var b := f[(i + 1) % 4]
+				var n := (b - a).cross(back).normalized()
+				if n.dot((a + b) * 0.5 - c) < 0.0:
+					n = -n
+				_quad_facing(st, a, b, b + back, a + back, n)
+	st.index()
+	return st.commit()
+
+# Четырёхугольник лицом к нормали n (в Godot лицевая сторона — по часовой стрелке)
+static func _quad_facing(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:
+	var v := [a, b, c, a, c, d]
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		v = [a, c, b, a, d, c]
+	for p in v:
+		st.set_normal(n)
+		st.set_uv(Vector2.ZERO)
+		st.add_vertex(p)
 
 # Переносит material_override в саму сетку: тогда кузов трафика сливается в одну сетку
 static func bake_overrides(root: Node3D) -> void:
@@ -318,8 +396,8 @@ static func bake_overrides(root: Node3D) -> void:
 # --- Колесо трафика: шина с бортиком, диск со спицами (общая сетка на радиус) ---
 static var _wheel_cache := {}
 
-static func wheel_mesh(r: float, w: float, steel: bool = false) -> ArrayMesh:
-	var key := "%.2f_%.2f_%s" % [r, w, steel]
+static func wheel_mesh(r: float, w: float, steel: bool = false, lite: bool = false) -> ArrayMesh:
+	var key := "%.2f_%.2f_%s_%s" % [r, w, steel, lite]
 	if _wheel_cache.has(key):
 		return _wheel_cache[key]
 	var holder := Node3D.new()
@@ -339,7 +417,9 @@ static func wheel_mesh(r: float, w: float, steel: bool = false) -> ArrayMesh:
 		cm.top_radius = rt
 		cm.bottom_radius = rb
 		cm.height = h
-		cm.radial_segments = 18
+		cm.radial_segments = 12 if lite else 18
+		cm.cap_top = not lite or h < 0.05
+		cm.cap_bottom = cm.cap_top
 		cm.rings = 1
 		cm.material = m
 		mi.mesh = cm
@@ -347,9 +427,13 @@ static func wheel_mesh(r: float, w: float, steel: bool = false) -> ArrayMesh:
 		mi.rotation_degrees.z = -90.0
 		holder.add_child(mi)
 	add_cyl.call(r, r, w * 0.72, 0.0, tire)
-	add_cyl.call(r * 0.90, r, w * 0.14, w * 0.43, tire)
-	add_cyl.call(r, r * 0.90, w * 0.14, -w * 0.43, tire)
-	for side in [-1.0, 1.0]:
+	if not lite:
+		add_cyl.call(r * 0.90, r, w * 0.14, w * 0.43, tire)
+		add_cyl.call(r, r * 0.90, w * 0.14, -w * 0.43, tire)
+	else:
+		for side in [-1.0, 1.0]:
+			add_cyl.call(r, r, 0.01, side * w * 0.36, tire)
+	for side in [1.0] if lite else [-1.0, 1.0]:
 		add_cyl.call(r * 0.68, r * 0.68, 0.012, side * w * 0.50, rim)
 		add_cyl.call(r * 0.60, r * 0.60, 0.012, side * w * 0.505, dark)
 		add_cyl.call(r * 0.16, r * 0.16, 0.02, side * w * 0.53, rim)
@@ -364,10 +448,12 @@ static func wheel_mesh(r: float, w: float, steel: bool = false) -> ArrayMesh:
 	_wheel_cache[key] = out
 	return out
 
-static func add_wheel(root: Node3D, pos: Vector3, r: float, w: float, steel: bool = false) -> void:
+static func add_wheel(root: Node3D, pos: Vector3, r: float, w: float, steel: bool = false, lite: bool = false) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = wheel_mesh(r, w, steel)
+	mi.mesh = wheel_mesh(r, w, steel, lite)
 	mi.position = pos
+	if lite and pos.x < 0.0:
+		mi.rotation.y = PI # у лёгкого колеса диск только снаружи
 	root.add_child(mi)
 
 # --- Стоящая машина: лёгкий кузов, одна сетка на тип, меняется только цвет краски ---
@@ -395,7 +481,7 @@ static func parked_body(shape: String, col: Color) -> MeshInstance3D:
 		var r := 0.38 if is_suv else 0.335
 		for sx in [-0.80, 0.80]:
 			for sz in [-1.35 * l / 4.48, 1.35 * l / 4.48]:
-				add_wheel(holder, Vector3(sx, r, sz), r, 0.21)
+				add_wheel(holder, Vector3(sx, r, sz), r, 0.21, false, not VisualMaterials._is_hq())
 		# краску оставляем отдельной поверхностью, остальное сливается
 		var paint_nodes: Array[MeshInstance3D] = []
 		for c in holder.get_children():

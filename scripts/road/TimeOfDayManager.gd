@@ -50,7 +50,7 @@ static func apply_environment(world_env: WorldEnvironment, sun: DirectionalLight
 				sun.rotation_degrees = Vector3(-35.0, 20.0, 0.0)
 				sun.light_color = Color(0.55, 0.68, 0.92)
 				sun.light_energy = 0.14
-			env.ambient_light_energy = 0.18
+			env.ambient_light_energy = 0.45
 
 		_: # DAY
 			if sky_mat:
@@ -94,8 +94,9 @@ static func _apply_visual_quality(env: Environment, sun: DirectionalLight3D, qua
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# v8.10: днём тень не синяя — к свету неба подмешан нейтральный свет, отражённый от земли и стен
-	env.ambient_light_color = Color(0.86, 0.84, 0.80)
-	env.ambient_light_sky_contribution = 1.0 if GameSettings.is_dark_time() else 0.35
+	# Ночью — слабый отсвет города, чтобы дорога не проваливалась в черноту
+	env.ambient_light_color = Color(0.34, 0.38, 0.50) if GameSettings.is_dark_time() else Color(0.86, 0.84, 0.80)
+	env.ambient_light_sky_contribution = 0.5 if GameSettings.is_dark_time() else 0.35
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.16
 	env.adjustment_contrast = 1.08
