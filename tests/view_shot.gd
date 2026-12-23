@@ -11,6 +11,7 @@ var scn
 var cam: Camera3D
 func _initialize() -> void:
 	root.get_node("GameSettings").current_mode = 7
+	if OS.get_environment("Q") != "": root.get_node("GameSettings").graphics_quality = int(OS.get_environment("Q"))
 	var env_views = OS.get_environment("VIEWS")
 	if env_views != "":
 		VIEWS = str_to_var(env_views)

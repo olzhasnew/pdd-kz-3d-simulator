@@ -17,6 +17,9 @@ var last_lane := {}
 var jumps := 0
 var codes := []
 var worst_still := 0.0
+var _queue := []
+var _street := ""
+var _heading := Vector3.ZERO
 
 func _fail(msg: String) -> void:
 	fails += 1
@@ -67,6 +70,21 @@ func _put(pos: Vector3, yaw: float, speed: float) -> void:
 	car.linear_velocity = car.global_transform.basis.z * speed
 	car.angular_velocity = Vector3.ZERO
 
+# Ставим машину на левую полосу следующей улицы, по ходу её движения, подальше от перекрёстка и машин
+func _next_street() -> bool:
+	codes.clear()
+	if _queue.is_empty():
+		return false
+	var lane = _queue.pop_back()
+	_street = lane.lane_id
+	var at: Vector3 = lane.to_global(lane.curve.sample_baked(24.0))
+	_heading = (lane.to_global(lane.curve.sample_baked(30.0)) - at).normalized()
+	for b in get_nodes_in_group("city_bots"):
+		if b.global_position.distance_to(at) < 30.0:
+			b.get_parent().remove_child(b)
+	_put(at + Vector3(0, 0.4, 0), rad_to_deg(atan2(_heading.x, _heading.z)), 9.0)
+	return true
+
 func _physics_process(delta: float) -> bool:
 	t += delta
 	match phase:
@@ -88,17 +106,20 @@ func _physics_process(delta: float) -> bool:
 				if worst_still > 48.0: _fail("a bot is stuck")
 				phase = 2
 				t = 0.0
-				codes.clear()
-				# на юг по пр. Сейфуллина: правая половина для едущего на юг — западная
-				_put(Vector3(-190.0 - 1.875, 0.5, -80.0), 0.0, 11.0)
+				_queue = _lanes().filter(func(l): return l.lane_id.ends_with("_left"))
+				_next_street()
 		2:
-			car.linear_velocity = Vector3(0, car.linear_velocity.y, 11.0)
-			if t > 3.5:
-				if "ONCOMING_LANE" in codes: _fail("southbound lane counts as oncoming")
-				phase = 3
+			car.linear_velocity = _heading * 9.0 + Vector3(0, car.linear_velocity.y, 0)
+			if t > 1.0:
+				# ремень и фары в этой проверке не включаем — остальных замечаний на своей полосе быть не должно
+				var bad: Array = codes.filter(func(c): return not c in ["NO_SEATBELT", "NO_HEADLIGHTS"])
+				if not bad.is_empty():
+					_fail("%s: driving in the right direction gives %s" % [_street, bad])
 				t = 0.0
-				codes.clear()
-				_put(Vector3(-190.0 + 1.875, 0.5, -80.0), 0.0, 11.0)
+				if not _next_street():
+					phase = 3
+					codes.clear()
+					_put(Vector3(-190.0 + 1.875, 0.5, -80.0), 0.0, 11.0)
 		3:
 			car.linear_velocity = Vector3(0, car.linear_velocity.y, 11.0)
 			if t > 3.5:
