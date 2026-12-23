@@ -101,9 +101,10 @@ static func build_straight_road(
 	var stop_z := -length * 0.5 + 4.5
 	var stop_trigger := _create_stop_line(root, Vector3(LANE_WIDTH, 0.5, stop_z), LANE_WIDTH * 2.0, stop_control)
 
-	var lamp_mesh: MeshInstance3D = null
+	var signal_node: TrafficSignal3D = null
 	if stop_control == StopLineTrigger.ControlType.TRAFFIC_LIGHT:
-		lamp_mesh = create_traffic_light_pole(root, Vector3(total_width * 0.5 + 0.9, 0.0, stop_z))
+		# дублёр — за перекрёстком: 4,5 м до края улицы + 15 м перекрёсток + 1,4 м
+		signal_node = TrafficSignal3D.create(root, Vector3(total_width * 0.5 + 1.3, 0.0, stop_z), 0.0, -20.9, total_width if has_crosswalk else 0.0)
 	else:
 		RoadSignFactory.spawn_sign(root, Vector3(total_width * 0.5 + 0.9, 0.0, stop_z), RoadSignFactory.SignType.STOP_2_5)
 
@@ -119,7 +120,7 @@ static func build_straight_road(
 		"oncoming": [oncoming_1, oncoming_2],
 		"stop_line": stop_trigger,
 		"crosswalk": cw_trigger,
-		"lamp": lamp_mesh
+		"signal": signal_node
 	}
 
 # Строит парковочный карман вдоль правой обочины между двумя припаркованными автомобилями
@@ -522,30 +523,6 @@ static func _create_stop_line(parent: Node3D, pos: Vector3, width: float, c_type
 	col.shape = box
 	trigger.add_child(col)
 	return trigger
-
-static func create_traffic_light_pole(parent: Node3D, pos: Vector3) -> MeshInstance3D:
-	var pole := MeshInstance3D.new()
-	var p_mesh := CylinderMesh.new()
-	p_mesh.top_radius = 0.08
-	p_mesh.bottom_radius = 0.1
-	p_mesh.height = 4.2
-	pole.mesh = p_mesh
-	pole.position = pos + Vector3(0.0, 2.1, 0.0)
-	parent.add_child(pole)
-
-	var lamp := MeshInstance3D.new()
-	var l_mesh := BoxMesh.new()
-	l_mesh.size = Vector3(0.45, 0.9, 0.45)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color.RED
-	mat.emission_enabled = true
-	mat.emission = Color.RED
-	mat.emission_energy_multiplier = 2.4 if GameSettings.is_dark_time() else 1.6
-	lamp.material_override = mat
-	lamp.mesh = l_mesh
-	lamp.position = pos + Vector3(-0.25, 3.7, 0.0)
-	parent.add_child(lamp)
-	return lamp
 
 static func _draw_waffle_box(parent: Node3D, box_size: float) -> void:
 	var yellow := Color(0.98, 0.82, 0.08)

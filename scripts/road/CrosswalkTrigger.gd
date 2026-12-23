@@ -4,6 +4,9 @@ extends Area3D
 @export var is_regulated_by_traffic_light: bool = false
 @export var pedestrian_light_is_green: bool = true
 
+# Сколько секунд осталось до зелёного для машин (пешеход не выходит, если не успеет)
+var seconds_to_cars_green: float = 999.0
+
 var _pedestrians_on_crossing: Array[Node3D] = []
 
 func _ready() -> void:
@@ -39,13 +42,14 @@ func _on_body_entered(body: Node3D) -> void:
 				)
 				return
 
-		if not is_regulated_by_traffic_light or pedestrian_light_is_green:
-			PddManager.register_violation(
-				"PEDESTRIAN_YIELD",
-				tr("п. 14.1 ПДД РК"),
-				tr("Непредоставление преимущества пешеходу на пешеходном переходе"),
-				TrafficViolation.Severity.CRITICAL
-			)
+		# На регулируемом переходе пешеход выходит только на свой зелёный, значит, он имеет право
+		# закончить переход, даже если машинам уже загорелся зелёный.
+		PddManager.register_violation(
+			"PEDESTRIAN_YIELD",
+			tr("п. 14.1 ПДД РК"),
+			tr("Непредоставление преимущества пешеходу на пешеходном переходе"),
+			TrafficViolation.Severity.CRITICAL
+		)
 
 func _on_body_exited(body: Node3D) -> void:
 	if body in _pedestrians_on_crossing:

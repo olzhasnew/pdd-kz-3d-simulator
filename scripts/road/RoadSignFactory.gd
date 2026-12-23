@@ -1,5 +1,7 @@
 class_name RoadSignFactory
 extends RefCounted
+# v8.10: знаки перерисованы векторно по образцам ПДД РК. Раньше щит был коробкой, на лицевую
+# сторону которой попадала только шестая часть картинки, поэтому знаки нельзя было прочитать.
 
 enum SignType {
 	SPEED_40,
@@ -18,212 +20,130 @@ enum SignType {
 }
 
 static var _texture_cache: Dictionary = {}
+static var _mat_cache: Dictionary = {}
 
-static func spawn_sign(parent: Node3D, pos: Vector3, sign_type: SignType, add_bus_time_plate: bool = false) -> void:
+const RED := "#d5121e"
+const BLUE := "#0b55b8"
+const TRI := "<path d='M50 7 95 87H5z' fill='#fff' stroke='#d5121e' stroke-width='11' stroke-linejoin='round'/>"
+
+# Лицевая сторона знака смотрит в локальную +Z; yaw_deg поворачивает его к водителю
+static func spawn_sign(parent: Node3D, pos: Vector3, sign_type: SignType, add_bus_time_plate: bool = false, yaw_deg: float = 0.0) -> void:
 	var holder := Node3D.new()
 	holder.position = pos
+	holder.rotation_degrees.y = yaw_deg
 	parent.add_child(holder)
 
 	var pole := MeshInstance3D.new()
 	var p_mesh := CylinderMesh.new()
-	p_mesh.top_radius = 0.045
-	p_mesh.bottom_radius = 0.05
-	p_mesh.height = 3.0
+	p_mesh.top_radius = 0.04
+	p_mesh.bottom_radius = 0.045
+	p_mesh.height = 3.1
+	p_mesh.radial_segments = 8
+	p_mesh.rings = 1
 	var p_mat := StandardMaterial3D.new()
 	p_mat.albedo_color = Color(0.68, 0.71, 0.74)
 	p_mat.metallic = 0.6
 	p_mesh.material = p_mat
 	pole.mesh = p_mesh
-	pole.position.y = 1.5
+	pole.position.y = 1.55
 	holder.add_child(pole)
 
-	var plate := MeshInstance3D.new()
-	var q_mesh := BoxMesh.new()
-	q_mesh.size = Vector3(0.78, 0.78, 0.04)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = _get_sign_texture(sign_type)
-	mat.roughness = 0.35
-	plate.material_override = mat
-	plate.mesh = q_mesh
-	plate.position = Vector3(0.0, 2.65, 0.0)
-	holder.add_child(plate)
-
+	_plate(holder, Vector3(0.0, 2.65, 0.055), Vector2(0.9, 0.9), "s%d" % int(sign_type), _svg_for(sign_type))
 	if add_bus_time_plate:
-		var sub := MeshInstance3D.new()
-		var s_mesh := BoxMesh.new()
-		s_mesh.size = Vector3(0.78, 0.34, 0.04)
-		var s_mat := StandardMaterial3D.new()
-		s_mat.albedo_texture = _create_time_plate_texture()
-		sub.material_override = s_mat
-		sub.mesh = s_mesh
-		sub.position = Vector3(0.0, 2.02, 0.0)
-		holder.add_child(sub)
+		_plate(holder, Vector3(0.0, 2.0, 0.055), Vector2(0.9, 0.36), "time", _TIME_PLATE)
 
-static func _get_sign_texture(sign_type: SignType) -> ImageTexture:
-	if _texture_cache.has(sign_type):
-		return _texture_cache[sign_type]
+static func _plate(holder: Node3D, pos: Vector3, size: Vector2, key: String, svg: String) -> void:
+	for back in [false, true]:
+		var mi := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = size
+		q.material = _plate_mat(key, svg, back)
+		mi.mesh = q
+		mi.position = pos + (Vector3(0, 0, -0.012) if back else Vector3.ZERO)
+		if back:
+			mi.rotation_degrees.y = 180.0
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		holder.add_child(mi)
 
-	var size := 128
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var center := Vector2(64, 64)
+static func _plate_mat(key: String, svg: String, back: bool) -> StandardMaterial3D:
+	var k := key + ("b" if back else ("n" if GameSettings.is_dark_time() else "f"))
+	if _mat_cache.has(k):
+		return _mat_cache[k]
+	var m := StandardMaterial3D.new()
+	if not _texture_cache.has(key):
+		_texture_cache[key] = svg_texture(svg, 2.56)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.roughness = 0.45
+	if back:
+		# изнанка: тот же контур, но серый металл
+		var img := Image.new()
+		img.load_svg_from_string(svg, 0.64)
+		for y in range(img.get_height()):
+			for x in range(img.get_width()):
+				img.set_pixel(x, y, Color(0.55, 0.57, 0.6, img.get_pixel(x, y).a))
+		m.albedo_texture = ImageTexture.create_from_image(img)
+	else:
+		# световозвращающая плёнка: ночью знак читается в свете фар
+		m.albedo_texture = _texture_cache[key]
+		m.emission_enabled = true
+		m.emission_texture = _texture_cache[key]
+		m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+		m.emission = Color.WHITE
+		m.emission_energy_multiplier = 0.35 if GameSettings.is_dark_time() else 0.12
+	_mat_cache[k] = m
+	return m
 
-	match sign_type:
-		SignType.SPEED_40, SignType.SPEED_60:
-			_draw_circle(img, center, 60.0, Color(0.88, 0.1, 0.1))
-			_draw_circle(img, center, 46.0, Color.WHITE)
-			if sign_type == SignType.SPEED_40:
-				_draw_digit_4(img, 30, 44, Color.BLACK)
-				_draw_digit_0(img, 68, 44, Color.BLACK)
-			else:
-				_draw_digit_6(img, 30, 44, Color.BLACK)
-				_draw_digit_0(img, 68, 44, Color.BLACK)
-
-		SignType.STOP_2_5:
-			_draw_octagon(img, center, 60.0, Color(0.86, 0.08, 0.08))
-			_draw_octagon(img, center, 53.0, Color.WHITE)
-			_draw_octagon(img, center, 49.0, Color(0.86, 0.08, 0.08))
-			_draw_rect(img, 24, 52, 80, 24, Color.WHITE)
-			_draw_rect(img, 28, 56, 72, 16, Color(0.86, 0.08, 0.08))
-
-		SignType.GIVE_WAY_2_4:
-			_draw_inverted_triangle(img, 60.0, Color(0.88, 0.1, 0.1))
-			_draw_inverted_triangle(img, 42.0, Color.WHITE)
-
-		SignType.ROUNDABOUT_4_3:
-			_draw_circle(img, center, 60.0, Color(0.08, 0.42, 0.88))
-			_draw_circle(img, center, 38.0, Color.WHITE)
-			_draw_circle(img, center, 24.0, Color(0.08, 0.42, 0.88))
-
-		SignType.BUS_LANE_5_9:
-			_draw_rect(img, 12, 8, 104, 112, Color(0.08, 0.42, 0.88))
-			_draw_rect(img, 16, 12, 96, 104, Color.WHITE)
-			_draw_rect(img, 20, 16, 88, 96, Color(0.08, 0.42, 0.88))
-			_draw_letter_A(img, 42, 34, Color.WHITE)
-
-		SignType.CROSSWALK_5_19:
-			_draw_rect(img, 10, 10, 108, 108, Color(0.08, 0.42, 0.88))
-			_draw_inverted_triangle(img, 44.0, Color.WHITE)
-			_draw_rect(img, 40, 74, 48, 8, Color(0.08, 0.42, 0.88))
-
-		SignType.STEEP_HILL_1_14:
-			# Предупреждающий треугольник «Крутой подъем» (знак 1.14)
-			_draw_circle(img, center, 58.0, Color(0.88, 0.1, 0.1))
-			_draw_circle(img, center, 46.0, Color.WHITE)
-			# Восходящий склон внутри знака
-			for x in range(28, 100):
-				var h_y := int(92.0 - float(x - 28) * 0.65)
-				for y in range(h_y, 94):
-					img.set_pixel(x, y, Color.BLACK)
-
-		SignType.PARKING_5_15:
-			# Знак 5.15 «Место стоянки» (синий квадрат с белой P)
-			_draw_rect(img, 10, 10, 108, 108, Color(0.08, 0.42, 0.88))
-			_draw_rect(img, 16, 16, 96, 96, Color.WHITE)
-			_draw_rect(img, 20, 20, 88, 88, Color(0.08, 0.42, 0.88))
-			_draw_rect(img, 42, 34, 12, 60, Color.WHITE)
-			_draw_rect(img, 42, 34, 36, 12, Color.WHITE)
-			_draw_rect(img, 42, 58, 36, 12, Color.WHITE)
-			_draw_rect(img, 68, 34, 12, 36, Color.WHITE)
-
-		SignType.ROADWORKS_1_23:
-			# Знак 1.23 «Дорожные работы» (желтый временный щит с красной каймой)
-			_draw_circle(img, center, 58.0, Color(0.88, 0.1, 0.1))
-			_draw_circle(img, center, 45.0, Color(0.98, 0.84, 0.10))
-			_draw_rect(img, 54, 42, 16, 44, Color.BLACK)
-			_draw_rect(img, 42, 74, 44, 14, Color.BLACK)
-
-		SignType.CHILDREN_1_21:
-			# Знак 1.21 «Дети» возле школы (красная кайма + желто-белый фон)
-			_draw_circle(img, center, 58.0, Color(0.88, 0.1, 0.1))
-			_draw_circle(img, center, 45.0, Color(0.98, 0.94, 0.35))
-			_draw_rect(img, 42, 46, 12, 36, Color.BLACK)
-			_draw_rect(img, 68, 52, 12, 30, Color.BLACK)
-
-		SignType.RAILWAY_BARRIER_1_1:
-			# Знак 1.1 «Железнодорожный переезд со шлагбаумом» (красный обод + черный заборчик)
-			_draw_circle(img, center, 58.0, Color(0.88, 0.1, 0.1))
-			_draw_circle(img, center, 45.0, Color.WHITE)
-			_draw_rect(img, 32, 54, 64, 7, Color.BLACK)
-			_draw_rect(img, 32, 70, 64, 7, Color.BLACK)
-			for fx in [36, 48, 60, 72, 84]:
-				_draw_rect(img, fx, 44, 6, 40, Color.BLACK)
-
-		SignType.RAILWAY_SINGLE_TRACK_1_3_1:
-			# Знак 1.3.1 «Однопутная железная дорога» (Андреевский крест)
-			for y in range(16, 112):
-				for x in range(16, 112):
-					var d1 := absf(float(x - y))
-					var d2 := absf(float((x + y) - 128))
-					if d1 < 13.0 or d2 < 13.0:
-						var is_red := (d1 > 8.5 and d1 < 13.0) or (d2 > 8.5 and d2 < 13.0) or ((x < 28 or x > 100) and (y < 28 or y > 100))
-						img.set_pixel(x, y, Color(0.88, 0.10, 0.10) if is_red else Color.WHITE)
-
-	var tex := ImageTexture.create_from_image(img)
-	_texture_cache[sign_type] = tex
-	return tex
-
-static func _create_time_plate_texture() -> ImageTexture:
-	var img := Image.create(128, 56, false, Image.FORMAT_RGBA8)
-	img.fill(Color.WHITE)
-	_draw_rect(img, 0, 0, 128, 4, Color.BLACK)
-	_draw_rect(img, 0, 52, 128, 4, Color.BLACK)
-	_draw_rect(img, 0, 0, 4, 56, Color.BLACK)
-	_draw_rect(img, 124, 0, 4, 56, Color.BLACK)
-	_draw_rect(img, 18, 16, 92, 6, Color.BLACK)
-	_draw_rect(img, 18, 34, 92, 6, Color.BLACK)
+static func svg_texture(svg: String, px_scale: float) -> ImageTexture:
+	var img := Image.new()
+	img.load_svg_from_string(svg, px_scale)
+	# прозрачным точкам даём цвет соседей, чтобы на мипмапах не было тёмной каймы
+	img.fix_alpha_edges()
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
-static func _draw_circle(img: Image, center: Vector2, radius: float, col: Color) -> void:
-	for y in range(img.get_height()):
-		for x in range(img.get_width()):
-			if Vector2(x, y).distance_to(center) <= radius:
-				img.set_pixel(x, y, col)
+const _TIME_PLATE := "<svg xmlns='http://www.w3.org/2000/svg' width='100' height='40'><rect x='1.5' y='1.5' width='97' height='37' rx='4' fill='#fff' stroke='#111' stroke-width='3'/><g fill='none' stroke='#111' stroke-width='3.4'><path d='M12 13l4-3v20'/><path d='M30 10h-7v8q7-3 7 5t-7 6'/><path d='M36 20h9'/><path d='M61 10q-9 3-9 14 0 5 4.5 5t4.5-5-4.5-5-4.5 5'/><path d='M66 10h9v7M66 29h9'/><path d='M69 10v19M79 10h9l-6 19'/></g></svg>"
 
-static func _draw_octagon(img: Image, center: Vector2, radius: float, col: Color) -> void:
-	for y in range(img.get_height()):
-		for x in range(img.get_width()):
-			var dx := absf(float(x) - center.x)
-			var dy := absf(float(y) - center.y)
-			if maxf(dx, dy) <= radius and (dx + dy) <= radius * 1.41:
-				img.set_pixel(x, y, col)
+static func _wrap(body: String) -> String:
+	return "<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'>" + body + "</svg>"
 
-static func _draw_inverted_triangle(img: Image, size: float, col: Color) -> void:
-	var cx := 64.0
-	var top_y := 64.0 - size * 0.75
-	var bot_y := 64.0 + size * 0.85
-	for y in range(int(top_y), int(bot_y)):
-		var t := (float(y) - top_y) / maxf(1.0, (bot_y - top_y))
-		var half_w := size * 0.9 * (1.0 - t)
-		for x in range(int(cx - half_w), int(cx + half_w)):
-			if x >= 0 and x < img.get_width() and y >= 0 and y < img.get_height():
-				img.set_pixel(x, y, col)
-
-static func _draw_rect(img: Image, x0: int, y0: int, w: int, h: int, col: Color) -> void:
-	for y in range(maxi(0, y0), mini(img.get_height(), y0 + h)):
-		for x in range(maxi(0, x0), mini(img.get_width(), x0 + w)):
-			img.set_pixel(x, y, col)
-
-static func _draw_digit_0(img: Image, x: int, y: int, col: Color) -> void:
-	_draw_rect(img, x, y, 26, 6, col)
-	_draw_rect(img, x, y + 34, 26, 6, col)
-	_draw_rect(img, x, y, 6, 40, col)
-	_draw_rect(img, x + 20, y, 6, 40, col)
-
-static func _draw_digit_4(img: Image, x: int, y: int, col: Color) -> void:
-	_draw_rect(img, x, y, 6, 22, col)
-	_draw_rect(img, x, y + 18, 26, 6, col)
-	_draw_rect(img, x + 18, y, 6, 40, col)
-
-static func _draw_digit_6(img: Image, x: int, y: int, col: Color) -> void:
-	_draw_rect(img, x, y, 26, 6, col)
-	_draw_rect(img, x, y, 6, 40, col)
-	_draw_rect(img, x, y + 17, 26, 6, col)
-	_draw_rect(img, x, y + 34, 26, 6, col)
-	_draw_rect(img, x + 20, y + 17, 6, 23, col)
-
-static func _draw_letter_A(img: Image, x: int, y: int, col: Color) -> void:
-	_draw_rect(img, x + 6, y, 32, 8, col)
-	_draw_rect(img, x, y + 8, 8, 52, col)
-	_draw_rect(img, x + 36, y + 8, 8, 52, col)
-	_draw_rect(img, x, y + 32, 44, 8, col)
+static func _svg_for(t: SignType) -> String:
+	var ring := "<circle cx='50' cy='50' r='42' fill='#fff' stroke='%s' stroke-width='12'/>" % RED
+	var blue_sq := "<rect x='3' y='3' width='94' height='94' rx='8' fill='#fff'/><rect x='6' y='6' width='88' height='88' rx='6' fill='%s'/>" % BLUE
+	var zero := "<ellipse cx='64' cy='50' rx='8.5' ry='14.5' fill='none' stroke='#111' stroke-width='7'/>"
+	match t:
+		SignType.SPEED_40:
+			return _wrap(ring + zero + "<path d='M41 68V32L25 57h24' fill='none' stroke='#111' stroke-width='7'/>")
+		SignType.SPEED_60:
+			return _wrap(ring + zero + "<circle cx='36' cy='57' r='8.5' fill='none' stroke='#111' stroke-width='7'/><path d='M28 57q0-18 14-23' fill='none' stroke='#111' stroke-width='7'/>")
+		SignType.STOP_2_5:
+			return _wrap("<path d='M30 3h40l27 27v40L70 97H30L3 70V30z' fill='#fff'/><path d='M32 7h36l25 25v36L68 93H32L7 68V32z' fill='%s'/>" % RED
+				+ "<g fill='none' stroke='#fff' stroke-width='5.5'><path d='M28 41q-3-4-8-3t-4 6 6 6 6 7-5 6-8-3'/><path d='M31 39.5h16M39 39v24'/><ellipse cx='58' cy='50.5' rx='6.5' ry='10.5'/><path d='M72 63V39.5h6q7 0 7 6.5t-7 6.5h-6'/></g>")
+		SignType.GIVE_WAY_2_4:
+			return _wrap("<path d='M7 14h86L50 91z' fill='#fff' stroke='%s' stroke-width='12' stroke-linejoin='round'/>" % RED)
+		SignType.ROUNDABOUT_4_3:
+			var arrows := ""
+			for a in [0, 120, 240]:
+				arrows += "<g transform='rotate(%d 50 50)'><path d='M31 36A24 24 0 0 1 62 29' fill='none' stroke='#fff' stroke-width='8'/><path d='M59 17l17 19-22 5z' fill='#fff'/></g>" % a
+			return _wrap("<circle cx='50' cy='50' r='48' fill='#fff'/><circle cx='50' cy='50' r='45' fill='%s'/>" % BLUE + arrows)
+		SignType.BUS_LANE_5_9:
+			# автобус анфас и стрелка направления полосы
+			return _wrap(blue_sq + "<rect x='16' y='30' width='32' height='46' rx='5' fill='#fff'/><rect x='20' y='38' width='24' height='17' fill='%s'/><rect x='24' y='32.5' width='16' height='3' fill='%s'/><circle cx='23' cy='64' r='3' fill='%s'/><circle cx='41' cy='64' r='3' fill='%s'/><rect x='19' y='76' width='6' height='6' fill='#fff'/><rect x='39' y='76' width='6' height='6' fill='#fff'/>" % [BLUE, BLUE, BLUE, BLUE]
+				+ "<path d='M72 84V40' stroke='#fff' stroke-width='8'/><path d='M72 16l14 26H58z' fill='#fff'/>")
+		SignType.CROSSWALK_5_19:
+			return _wrap(blue_sq + "<path d='M50 12 90 84H10z' fill='#fff'/><g transform='translate(27 29) scale(.72)' fill='#111'>" + TrafficSignal3D.MAN_WALK + "</g>"
+				+ "<path d='M22 80l4-7h6l-3 7zM38 80l2-7h6l-1 7zM54 80v-7h6l2 7zM70 80l-3-7h6l4 7z' fill='#111'/>")
+		SignType.STEEP_HILL_1_14:
+			return _wrap(TRI + "<path d='M22 78 68 52v26z' fill='#111'/><path d='M34 62 56 49' stroke='#111' stroke-width='4'/><path d='M62 45l-4 9-6-9z' fill='#111'/>")
+		SignType.PARKING_5_15:
+			return _wrap(blue_sq + "<path d='M37 80V23h15q17 0 17 17T52 57H37' fill='none' stroke='#fff' stroke-width='12'/>")
+		SignType.ROADWORKS_1_23:
+			# рабочий с лопатой, жёлтый фон — временный знак
+			return _wrap(TRI.replace("#fff", "#f8c613") + "<g fill='#111'><circle cx='46' cy='38' r='4.5'/><path d='M42 44l8 1 6 9 6 4-2 3-8-4-3-4-2 8 6 7v11h-5V70l-8-6-2 8-6 7-4-3 6-8z'/><path d='M57 79q8-14 18 0z'/></g><path d='M46 52 67 71' stroke='#111' stroke-width='2.5'/>")
+		SignType.CHILDREN_1_21:
+			return _wrap(TRI + "<g transform='translate(22 34) scale(.62)' fill='#111'>" + TrafficSignal3D.MAN_WALK + "</g><g transform='translate(43 42) scale(.5)' fill='#111'>" + TrafficSignal3D.MAN_WALK + "</g>")
+		SignType.RAILWAY_BARRIER_1_1:
+			return _wrap(TRI + "<g fill='#111'><path d='M31 52l3-4 3 4v26h-6zM41 52l3-4 3 4v26h-6zM52 52l3-4 3 4v26h-6zM62 52l3-4 3 4v26h-6z'/><rect x='28' y='56' width='43' height='4.5'/><rect x='28' y='67' width='43' height='4.5'/></g>")
+		SignType.RAILWAY_SINGLE_TRACK_1_3_1:
+			return _wrap("<g fill='none'><path d='M8 24 92 76M92 24 8 76' stroke='%s' stroke-width='19'/><path d='M14 27.7 86 72.3M86 27.7 14 72.3' stroke='#fff' stroke-width='9'/></g>" % RED)
+	return _wrap("")

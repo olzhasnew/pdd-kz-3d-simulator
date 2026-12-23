@@ -299,7 +299,7 @@ func _build_railway_geometry() -> void:
 
 	# Предупреждающие знаки 1.1 «Переезд со шлагбаумом» за 35 м до переезда
 	RoadSignFactory.spawn_sign(self, Vector3(8.6, 0.0, 34.0), RoadSignFactory.SignType.RAILWAY_BARRIER_1_1)
-	RoadSignFactory.spawn_sign(self, Vector3(-8.6, 0.0, -34.0), RoadSignFactory.SignType.RAILWAY_BARRIER_1_1)
+	RoadSignFactory.spawn_sign(self, Vector3(-8.6, 0.0, -34.0), RoadSignFactory.SignType.RAILWAY_BARRIER_1_1, false, 180.0)
 
 func _build_barrier_and_signal(base_pos: Vector3, yaw_deg: float, _side_sign: float) -> Node3D:
 	var holder := Node3D.new()

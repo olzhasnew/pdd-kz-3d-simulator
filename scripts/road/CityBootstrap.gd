@@ -205,8 +205,8 @@ func _build_almaty_city_network() -> void:
 	# Отключаем стандартную стоп-линию конца этого сегмента, так как внутри него стоит ж/д переезд со своими стоп-линиями
 	if r_rail_avenue["stop_line"]:
 		r_rail_avenue["stop_line"].queue_free()
-	if r_rail_avenue["lamp"]:
-		r_rail_avenue["lamp"].queue_free()
+	if r_rail_avenue["signal"]:
+		r_rail_avenue["signal"].queue_free()
 
 	var railway_crossing := RailwayCrossing3D.new()
 	railway_crossing.name = "Almaty2_RailwayCrossing"
@@ -234,7 +234,7 @@ func _build_almaty_city_network() -> void:
 	rail_turnaround.add_child(rt_mi)
 
 	# 4. Локальные дорожные помехи: Школьные «лежачие полицейские», Ремонт дороги (1.23) и Черный гололед!
-	RoadSignFactory.spawn_sign(self, Vector3(-68.0, 0.0, -step + 8.5), RoadSignFactory.SignType.CHILDREN_1_21)
+	RoadSignFactory.spawn_sign(self, Vector3(-68.0, 0.0, -step + 8.5), RoadSignFactory.SignType.CHILDREN_1_21, false, -90.0)
 	RoadHazardFactory.spawn_speed_bump(self, Vector3(-56.0, 0.0, -step), 15.0, 90.0)
 	RoadHazardFactory.spawn_speed_bump(self, Vector3(-34.0, 0.0, -step), 15.0, 90.0)
 
@@ -286,16 +286,16 @@ func _build_almaty_city_network() -> void:
 		r_satpayev_1["crosswalk"], r_satpayev_2["crosswalk"],
 		r_abay_1["crosswalk"], r_abay_2["crosswalk"]
 	]
-	lights.ns_visual_lamps = [
-		r_abylai_2["lamp"],
-		r_dostyk_1["lamp"], r_dostyk_2["lamp"],
-		r_nazarbayev_1["lamp"], r_nazarbayev_2["lamp"],
-		dostyk_hill["lamp"]
+	lights.ns_signals = [
+		r_abylai_2["signal"],
+		r_dostyk_1["signal"], r_dostyk_2["signal"],
+		r_nazarbayev_1["signal"], r_nazarbayev_2["signal"],
+		dostyk_hill["signal"]
 	]
-	lights.ew_visual_lamps = [
-		r_gogol_1["lamp"], r_gogol_2["lamp"],
-		r_satpayev_1["lamp"], r_satpayev_2["lamp"],
-		r_abay_1["lamp"], r_abay_2["lamp"]
+	lights.ew_signals = [
+		r_gogol_1["signal"], r_gogol_2["signal"],
+		r_satpayev_1["signal"], r_satpayev_2["signal"],
+		r_abay_1["signal"], r_abay_2["signal"]
 	]
 	add_child(lights)
 

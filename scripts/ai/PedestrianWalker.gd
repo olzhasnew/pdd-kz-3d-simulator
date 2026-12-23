@@ -268,6 +268,11 @@ func _nearest_corner(corners: Array, v: Vector2) -> int:
 func _can_start_crossing() -> bool:
 	if crosswalk and crosswalk.is_regulated_by_traffic_light and not crosswalk.pedestrian_light_is_green and not is_blind:
 		return false
+	if crosswalk and crosswalk.is_regulated_by_traffic_light and not is_blind:
+		# не выходит под конец своего зелёного: сначала прикидывает, успеет ли
+		var need := minf(point_a.distance_to(point_b) / maxf(walk_speed, 0.1), 13.0)
+		if crosswalk.seconds_to_cars_green < need:
+			return false
 	if _look_t < 1.2:
 		return false # сначала посмотрел налево-направо
 	for v in _vehicles():
