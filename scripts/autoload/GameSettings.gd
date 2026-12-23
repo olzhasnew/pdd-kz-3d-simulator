@@ -79,6 +79,8 @@ var show_diagnostics: bool = false
 var mirror_mode: MirrorMode = MirrorMode.AUTO_SMART
 var active_route_id: String = ""
 var show_touch_controls: bool = false
+var touch_drag_enabled: bool = true # вести машину движением пальца по свободному месту экрана
+var screen_mode: int = 0 # ScreenLayout.Mode: авто / книжный / альбомный
 var theory_quiz_on_violation: bool = true
 var show_parking_guides: bool = true
 var steer_sensitivity: float = 1.0
@@ -130,6 +132,8 @@ func save_settings() -> void:
 	cfg.set_value("controls", "auto_cancel_blinkers", auto_cancel_blinkers)
 	cfg.set_value("controls", "abs_enabled", abs_enabled)
 	cfg.set_value("controls", "show_touch_controls", show_touch_controls)
+	cfg.set_value("controls", "touch_drag_enabled", touch_drag_enabled)
+	cfg.set_value("controls", "screen_mode", screen_mode)
 	cfg.set_value("controls", "theory_quiz_on_violation", theory_quiz_on_violation)
 	cfg.set_value("controls", "show_parking_guides", show_parking_guides)
 	cfg.set_value("audio", "engine_audio_enabled", engine_audio_enabled)
@@ -161,6 +165,8 @@ func load_settings() -> void:
 	auto_cancel_blinkers = bool(cfg.get_value("controls", "auto_cancel_blinkers", auto_cancel_blinkers))
 	abs_enabled = bool(cfg.get_value("controls", "abs_enabled", abs_enabled))
 	show_touch_controls = bool(cfg.get_value("controls", "show_touch_controls", show_touch_controls))
+	touch_drag_enabled = bool(cfg.get_value("controls", "touch_drag_enabled", touch_drag_enabled))
+	screen_mode = clampi(int(cfg.get_value("controls", "screen_mode", screen_mode)), 0, 2)
 	theory_quiz_on_violation = bool(cfg.get_value("controls", "theory_quiz_on_violation", theory_quiz_on_violation))
 	show_parking_guides = bool(cfg.get_value("controls", "show_parking_guides", show_parking_guides))
 	engine_audio_enabled = bool(cfg.get_value("audio", "engine_audio_enabled", engine_audio_enabled))

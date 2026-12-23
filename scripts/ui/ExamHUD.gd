@@ -161,6 +161,9 @@ func _ready() -> void:
 	_build_f1_hint()
 	if speed_label:
 		speed_label.add_theme_font_size_override("font_size", 28)
+	if slope_parking_label: # подсказка лежит прямо на дороге: без обводки её не прочитать
+		slope_parking_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		slope_parking_label.add_theme_constant_override("outline_size", 6)
 
 # Кнопки на экране не должны «перехватывать» клавиатуру: иначе после клика мышью
 # пробел/Enter нажимали кнопку вместо ручника, и казалось, что управление не работает.
@@ -202,24 +205,30 @@ func _update_start_panel(delta: float) -> void:
 		_moving_time += delta
 		if _moving_time > 2.5:
 			_start_dismissed = true
-	var show := not _start_dismissed and not PddManager.is_in_replay and not PddManager.is_paused_for_quiz
+	var show := not _start_dismissed and not PddManager.is_in_replay and not PddManager.is_paused_for_quiz \
+			and not (result_panel and result_panel.visible)
 	_start_panel.visible = show
 	if not show:
 		return
 	var ok := "✔"
 	var no := "✖"
 	var touch := GameSettings.show_touch_controls
-	var lines: PackedStringArray = [tr("КАК ПОЕХАТЬ  (закрыть / открыть — [F1])"), ""]
+	var lines: PackedStringArray = [tr("КАК ПОЕХАТЬ") if touch else tr("КАК ПОЕХАТЬ  (закрыть / открыть — [F1])"), ""]
 	lines.append(tr("%s  Ремень безопасности — %s") % [ok if car.seatbelt_fastened else no, tr("кнопка РЕМ") if touch else "[B]"])
 	lines.append(tr("%s  Ближний свет фар — %s") % [ok if car.headlights_on else no, tr("кнопка ФАРЫ") if touch else "[L]"])
 	var in_d := car.current_gear > 0
 	lines.append(tr("%s  Передача: %s — %s") % [ok if in_d else "•", tr("вперёд (D)") if in_d else tr("назад (R)"), tr("кнопка R/D") if touch else tr("назад: стоя нажмите [↓] ещё раз; вперёд: [↑]")])
 	lines.append("")
 	if touch:
-		lines.append(tr("▶ Держите ГАЗ — машина поедет (ручник снимется сам). ТОРМОЗ — остановка, ◀ РУЛЬ ▶ — поворот."))
+		lines.append(tr("▶ Держите ГАЗ — машина поедет (ручник снимется сам). ТОРМОЗ — остановка, ВЛЕВО / ВПРАВО — руль."))
+		if GameSettings.touch_drag_enabled:
+			lines.append(tr("▶ Или ведите пальцем по экрану: вперёд — едет, назад — тормозит, а стоя сдаёт назад, вбок — руль."))
 	else:
 		lines.append(tr("▶ Держите [W] — машина поедет (ручник снимется сам)."))
 		lines.append(tr("   [S] — тормоз,  [A]/[D] — руль,  [Space] — ручник,  [C] — камера"))
+	if touch: # на телефоне место дорого: без пустых строк
+		while lines.has(""):
+			lines.remove_at(lines.find(""))
 	_start_label.text = "\n".join(lines)
 
 func _build_f1_hint() -> void:
@@ -265,8 +274,80 @@ func _update_compact_hud(delta: float) -> void:
 		mirror_label.visible = _mirror_timer > 0.0 or _help_open
 	# Нижняя левая панель подстраивает высоту под видимые строки
 	var bl := get_node_or_null("BottomLeftPanel") as Control
-	if bl:
+	if GameSettings.show_touch_controls or ScreenLayout.is_portrait():
+		_layout_touch_hud()
+	elif bl:
 		bl.offset_top = bl.offset_bottom - bl.get_combined_minimum_size().y
+
+func _place(node: Control, rect: Rect2) -> void:
+	node.set_anchors_preset(Control.PRESET_TOP_LEFT, true)
+	node.position = rect.position
+	node.size = rect.size
+
+# v8.9: на телефоне низ экрана занят кнопками, поэтому приборы и подсказки стоят сверху.
+# Альбомный: карта и скорость слева, зеркало по центру. Книжный: всё столбиком во всю ширину.
+func _layout_touch_hud() -> void:
+	var ins := ScreenLayout.safe_insets()
+	var scr := get_viewport_rect().size
+	var portrait := ScreenLayout.is_portrait()
+	var left := 16.0 + ins.x
+	var right := scr.x - 16.0 - ins.z
+	var top := 12.0 + ins.y
+	var speed := get_node("BottomLeftPanel") as Control
+	var points := get_node("TopRightPanel") as Control
+	var instr := get_node("TopCenterPanel") as Control
+	var overlay := get_node("TouchDriveOverlay") as TouchDriveOverlay
+	var bottom := overlay.controls_top() if GameSettings.show_touch_controls else scr.y - ins.w
+
+	_place(get_node("MiniMapRadar") as Control, Rect2(left, top, 170, 170))
+	var x := left + 180.0
+	var speed_size := speed.get_combined_minimum_size()
+	var points_size := points.get_combined_minimum_size()
+	var y := top # откуда начинаются сообщения
+	var msg := Rect2(left, 0, right - left, 0)
+	if portrait:
+		if mirror_container.visible:
+			_place(mirror_container, Rect2(x, y, right - x, 92))
+			y += 100.0
+		_place(mirror_label, Rect2(x, y - 30.0, right - x, 20))
+		_place(speed, Rect2(Vector2(x, y), speed_size))
+		if speed_size.x + points_size.x + 8.0 <= right - x:
+			_place(points, Rect2(Vector2(right - points_size.x, y), points_size))
+			y += maxf(speed_size.y, points_size.y)
+		else: # узко: баллы под скоростью
+			_place(points, Rect2(Vector2(x, y + speed_size.y + 6.0), points_size))
+			y += speed_size.y + 6.0 + points_size.y
+		y = maxf(y, top + 170.0) + 8.0
+	else:
+		_place(speed, Rect2(Vector2(x, top), speed_size))
+		_place(points, Rect2(Vector2(right - points_size.x, top), points_size))
+		y = 102.0 + ins.y
+		var half := 345.0
+		msg.position.x = maxf(scr.x * 0.5 - half, x + speed_size.x + 8.0)
+		msg.size.x = minf(scr.x * 0.5 + half, right) - msg.position.x
+
+	for panel: Control in [instr, violation_popup]:
+		if panel.visible:
+			var h := maxf(44.0, panel.get_combined_minimum_size().y)
+			_place(panel, Rect2(msg.position.x, y, msg.size.x, h))
+			y += h + 8.0
+	for card: Control in [tutorial_panel, _start_panel]:
+		if card and card.visible:
+			var w := msg.size.x if portrait else (360.0 if card == tutorial_panel else 500.0)
+			var card_y := y if portrait else top + maxf(170.0, speed_size.y) + 10.0
+			_place(card, Rect2(left, card_y, w, card.get_combined_minimum_size().y))
+	if slope_parking_label:
+		slope_parking_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var hint_h := maxf(44.0, slope_parking_label.get_combined_minimum_size().y)
+		if portrait:
+			_place(slope_parking_label, Rect2(left, bottom - hint_h - 10.0, right - left, hint_h))
+		else:
+			var hw := minf(340.0, scr.x * 0.5 - 330.0 - maxf(left, scr.x - right))
+			_place(slope_parking_label, Rect2(scr.x * 0.5 - hw, scr.y - ins.w - 16.0 - hint_h, hw * 2.0, hint_h))
+	if replay_panel and replay_panel.visible:
+		var rw := minf(780.0, right - left)
+		var rh := replay_panel.get_combined_minimum_size().y
+		_place(replay_panel, Rect2(scr.x * 0.5 - rw * 0.5, scr.y - ins.w - 16.0 - rh, rw, rh))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_help"):

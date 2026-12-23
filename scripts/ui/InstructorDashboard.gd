@@ -12,6 +12,7 @@ extends Control
 var _selected_index: int = -1
 
 func _ready() -> void:
+	ScreenLayout.stack_columns(self)
 	if sessions_list:
 		sessions_list.item_selected.connect(_on_session_selected)
 	if export_csv_btn:

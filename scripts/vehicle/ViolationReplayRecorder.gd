@@ -218,18 +218,18 @@ func _position_replay_camera(violation_pos: Vector3) -> void:
 		1: # Сзади авто
 			camera.global_position = car.global_position - fwd * 7.2 + Vector3.UP * 3.2
 			camera.look_at(car.global_position + Vector3.UP * 0.9, Vector3.UP)
-			camera.fov = 66.0
+			camera.fov = ScreenLayout.camera_fov(66.0)
 		2: # 3D-салон (смотрим, что видел курсант!)
 			for node in get_tree().get_nodes_in_group("exterior_cabin_mesh"):
 				if node is Node3D: node.visible = false
 			camera.global_position = car.to_global(Vector3(0.36, 1.24, 0.14))
 			camera.look_at(car.to_global(Vector3(0.36, 1.08, 18.0)), Vector3.UP)
-			camera.fov = 74.0
+			camera.fov = ScreenLayout.camera_fov(74.0)
 		_: # Стационарная камера фиксации «Сергек» сверху-спереди
 			var cam_pos := violation_pos + fwd * 11.5 + right_v * 6.5 + Vector3.UP * 6.2
 			camera.global_position = cam_pos
 			camera.look_at(car.global_position + Vector3.UP * 0.8, Vector3.UP)
-			camera.fov = 56.0
+			camera.fov = ScreenLayout.camera_fov(56.0)
 
 func _spawn_violation_marker(pos: Vector3) -> void:
 	_clear_violation_marker()

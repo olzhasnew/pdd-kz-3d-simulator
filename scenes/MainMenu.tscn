@@ -79,16 +79,19 @@ theme_override_font_sizes/font_size = 19
 text = "ПДД РК 3D"
 horizontal_alignment = 1
 
-[node name="ProfileRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+[node name="ProfileRow" type="HFlowContainer" parent="CenterPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 8
 
 [node name="CadetInput" type="LineEdit" parent="CenterPanel/Margin/VBox/ProfileRow"]
+custom_minimum_size = Vector2(240, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 placeholder_text = "ФИО курсанта"
 
 [node name="SchoolInput" type="LineEdit" parent="CenterPanel/Margin/VBox/ProfileRow"]
+custom_minimum_size = Vector2(240, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 placeholder_text = "Название автошколы"
@@ -102,9 +105,10 @@ layout_mode = 2
 [node name="CarOption" type="OptionButton" parent="CenterPanel/Margin/VBox"]
 layout_mode = 2
 
-[node name="EnvRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+[node name="EnvRow" type="HFlowContainer" parent="CenterPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
 
 [node name="SeasonOption" type="OptionButton" parent="CenterPanel/Margin/VBox/EnvRow"]
 layout_mode = 2
@@ -118,9 +122,10 @@ size_flags_horizontal = 3
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="TrafficMirrorRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+[node name="TrafficMirrorRow" type="HFlowContainer" parent="CenterPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
 
 [node name="TrafficOption" type="OptionButton" parent="CenterPanel/Margin/VBox/TrafficMirrorRow"]
 layout_mode = 2
@@ -130,9 +135,10 @@ size_flags_horizontal = 3
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="TechRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+[node name="TechRow" type="HFlowContainer" parent="CenterPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 8
 
 [node name="QualityOption" type="OptionButton" parent="CenterPanel/Margin/VBox/TechRow"]
 layout_mode = 2
@@ -146,15 +152,17 @@ size_flags_horizontal = 3
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="SteerRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+[node name="SteerRow" type="HFlowContainer" parent="CenterPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 8
 
 [node name="SteerLabel" type="Label" parent="CenterPanel/Margin/VBox/SteerRow"]
 layout_mode = 2
 text = "Чувствительность руля: 1.0x"
 
 [node name="SteerSlider" type="HSlider" parent="CenterPanel/Margin/VBox/SteerRow"]
+custom_minimum_size = Vector2(240, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 0.5
@@ -162,9 +170,10 @@ max_value = 1.8
 step = 0.1
 value = 1.0
 
-[node name="ChecksRow1" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+[node name="ChecksRow1" type="HFlowContainer" parent="CenterPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 8
 
 [node name="TouchCheck" type="CheckBox" parent="CenterPanel/Margin/VBox/ChecksRow1"]
 layout_mode = 2
@@ -180,9 +189,10 @@ layout_mode = 2
 button_pressed = true
 text = "3D-подсказки парковки"
 
-[node name="ChecksRow2" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+[node name="ChecksRow2" type="HFlowContainer" parent="CenterPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 8
 
 [node name="AutoBlinkerCheck" type="CheckBox" parent="CenterPanel/Margin/VBox/ChecksRow2"]
 layout_mode = 2
@@ -204,9 +214,10 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "▶ Начать практический заезд"
 
-[node name="BottomRow" type="HBoxContainer" parent="CenterPanel/Margin/VBox"]
+[node name="BottomRow" type="HFlowContainer" parent="CenterPanel/Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
 
 [node name="RouteEditorButton" type="Button" parent="CenterPanel/Margin/VBox/BottomRow"]
 layout_mode = 2

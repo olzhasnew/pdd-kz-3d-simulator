@@ -145,7 +145,9 @@ func _ready() -> void:
 
 	if start_button: start_button.pressed.connect(_on_start_pressed)
 	_add_voice_row()
+	_add_touch_row()
 	_build_minimal_menu()
+	get_viewport().size_changed.connect(_fit_panel)
 	if route_editor_button:
 		route_editor_button.pressed.connect(func():
 			_save_profile_inputs()
@@ -274,7 +276,10 @@ func _fit_panel() -> void:
 	var panel := get_node_or_null("CenterPanel") as Control
 	if panel == null:
 		return
-	var w := 870.0 if (_settings_box and _settings_box.visible) else 560.0
+	var screen := get_viewport_rect().size
+	var w := minf(870.0 if (_settings_box and _settings_box.visible) else 560.0, screen.x - 24.0)
+	if _settings_box:
+		_settings_box.custom_minimum_size.y = 900.0 if ScreenLayout.is_portrait() else 380.0
 	panel.offset_left = -w * 0.5
 	panel.offset_right = w * 0.5
 	panel.offset_top = 0.0
@@ -335,6 +340,36 @@ func _apply_voice_choice() -> void:
 	if not GameSettings.tts_enabled:
 		DisplayServer.tts_stop()
 
+var _drag_check: CheckBox = null
+var _screen_option: OptionButton = null
+
+# v8.9: телефон — управление пальцем и положение экрана
+func _add_touch_row() -> void:
+	if not touch_check:
+		return
+	var checks := touch_check.get_parent()
+	var row := HFlowContainer.new()
+	row.name = "TouchRow"
+	row.add_theme_constant_override("h_separation", 12)
+	_drag_check = CheckBox.new()
+	_drag_check.text = tr("Вести машину пальцем по экрану")
+	_drag_check.button_pressed = GameSettings.touch_drag_enabled
+	row.add_child(_drag_check)
+	_screen_option = OptionButton.new()
+	_screen_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_screen_option.add_item(tr("Экран: авто"), ScreenLayout.Mode.AUTO)
+	_screen_option.add_item(tr("Экран: вертикально"), ScreenLayout.Mode.PORTRAIT)
+	_screen_option.add_item(tr("Экран: горизонтально"), ScreenLayout.Mode.LANDSCAPE)
+	_screen_option.select(GameSettings.screen_mode)
+	_screen_option.visible = OS.has_feature("mobile")
+	_screen_option.item_selected.connect(func(i: int):
+		GameSettings.screen_mode = i
+		ScreenLayout.apply_orientation()
+	)
+	row.add_child(_screen_option)
+	checks.get_parent().add_child(row)
+	checks.get_parent().move_child(row, checks.get_index() + 1)
+
 func _on_steer_changed(val: float) -> void:
 	GameSettings.steer_sensitivity = val
 	if steer_value_label:
@@ -372,6 +407,7 @@ func _save_options() -> void:
 	if lang_option: GameSettings.language = LANGUAGES[lang_option.selected]
 	if trans_option: GameSettings.use_manual_transmission = (trans_option.selected == 1)
 	if touch_check: GameSettings.show_touch_controls = touch_check.button_pressed
+	if _drag_check: GameSettings.touch_drag_enabled = _drag_check.button_pressed
 	if quiz_on_error_check: GameSettings.theory_quiz_on_violation = quiz_on_error_check.button_pressed
 	if guides_check: GameSettings.show_parking_guides = guides_check.button_pressed
 	if auto_blinker_check: GameSettings.auto_cancel_blinkers = auto_blinker_check.button_pressed
@@ -379,6 +415,7 @@ func _save_options() -> void:
 	if abs_check: GameSettings.abs_enabled = abs_check.button_pressed
 	_apply_voice_choice()
 	GameSettings.save_settings()
+	ScreenLayout.refresh()
 
 func _on_start_pressed() -> void:
 	_save_options()
