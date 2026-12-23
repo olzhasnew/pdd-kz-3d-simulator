@@ -287,7 +287,8 @@ static func add_plate(root: Node3D, pos: Vector3, yaw_deg: float, with_text: boo
 	var txt := "%03d " % (1 + randi() % 998)
 	for _k in range(3):
 		txt += letters[randi() % letters.length()]
-	add_text(root, txt + " 02", pos + b * Vector3(0.03, 0.0, 0.0115), yaw_deg, 0.072, ink)
+	var t := add_text(root, txt + " 02", pos + b * Vector3(0.03, 0.0, 0.0115), yaw_deg, 0.072, ink)
+	t.scale.x = minf(1.0, 0.42 / t.mesh.get_aabb().size.x) # широкие буквы не вылезают за край номера
 
 # Плоский текст настоящей геометрией: сливается с кузовом, отдельного вызова отрисовки не требует
 static func add_text(root: Node3D, text: String, pos: Vector3, yaw_deg: float, height: float, mat: Material, depth: float = 0.0) -> MeshInstance3D:

@@ -381,6 +381,18 @@ static func _build_gas_station_azs(parent: Node3D, pos: Vector3) -> void:
 	# Здание мини-маркета АЗС
 	_box(b, Vector3(0, 2.2, -5.5), Vector3(14.0, 4.4, 6.0), shop_m)
 	_add_ground_floor_shop(b, 10.0, -2.5, Color(0.08, 0.56, 0.34))
+	# окна, цветной пояс и служебная дверь: магазин виден с улицы со всех сторон
+	CityDetailFactory._thin(b, Vector3(0, 4.15, -5.5), Vector3(14.12, 0.5, 6.12), brand_m)
+	CityDetailFactory._thin(b, Vector3(0, 0.25, -5.5), Vector3(14.1, 0.5, 6.1), _mat(Color(0.42, 0.44, 0.47), 0.9))
+	var fk := FacadeKit.new()
+	for k in range(4):
+		if k != 1:
+			fk.cell(Vector3(-5.1 + 3.4 * k, 2.4, -8.54), 2.3, 1.5, Vector3(0, 0, -1), 4 + k % 2)
+	fk.cell(Vector3(-1.7, 1.5, -8.56), 1.5, 2.2, Vector3(0, 0, -1), FacadeKit.DOOR_WOOD)
+	for sx in [-1.0, 1.0]:
+		for z in [-7.0, -4.0]:
+			fk.cell(Vector3(sx * 7.04, 2.3, z), 2.3, 1.9, Vector3(sx, 0, 0), FacadeKit.SHOP)
+	fk.commit(b, FacadeKit.windows_mat())
 	# Навес над колонками
 	_box(b, Vector3(0, 5.2, 3.5), Vector3(16.0, 0.9, 9.5), brand_m)
 	_box(b, Vector3(0, 5.7, 3.5), Vector3(16.2, 0.22, 9.7), yellow_m)
