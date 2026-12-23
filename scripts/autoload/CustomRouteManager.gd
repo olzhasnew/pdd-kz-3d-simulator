@@ -15,7 +15,7 @@ func _init_default_almaty_routes() -> void:
 		{
 			"id": "almaty_spectson_classic",
 			"name": "Стандарт СпецЦОН (Классический круг Алматы)",
-			"description": "Сбалансированный экзаменационный маршрут: Абылай хана -> Гоголя -> Достык -> Остановка -> Сатпаева.",
+			"description": "Сбалансированный экзаменационный маршрут: Абылай хана -> Толе би -> Достык -> Остановка -> Сатпаева.",
 			"steps": [
 				int(LanePath.TurnDirection.STRAIGHT),
 				int(LanePath.TurnDirection.RIGHT),
@@ -123,4 +123,6 @@ func _load_routes() -> void:
 		routes.clear()
 		for item in parsed:
 			if item is Dictionary and item.has("steps"):
+				# v8.11: на карте появилась настоящая ул. Гоголя, а школьная улица теперь Толе би
+				item["description"] = str(item.get("description", "")).replace("Абылай хана -> Гоголя ->", "Абылай хана -> Толе би ->")
 				routes.append(item)

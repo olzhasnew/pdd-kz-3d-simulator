@@ -12,6 +12,8 @@ enum PriorityMode {
 @export var priority_mode: PriorityMode = PriorityMode.SIGNALIZED
 @export var instructor: DrivingInstructor
 @export var has_waffle_marking: bool = false
+# Для GIVE_WAY: главная дорога идёт с запада на восток, уступают только те, кто едет поперёк
+@export var main_road_is_ew: bool = false
 @export var active_regulator: TrafficRegulator3D = null
 var _regulator_allowed_at_entry: int = -1
 
@@ -131,6 +133,8 @@ func _on_body_exited(body: Node3D) -> void:
 func _check_right_of_way(player_body: Node3D, telemetry: CarTelemetry) -> void:
 	if priority_mode == PriorityMode.MAIN_ROAD or priority_mode == PriorityMode.SIGNALIZED:
 		return
+	if priority_mode == PriorityMode.GIVE_WAY and main_road_is_ew and absf(_entry_forward.x) > 0.7:
+		return
 
 	for node in get_tree().get_nodes_in_group("traffic"):
 		var traffic_car := node as Node3D
@@ -155,7 +159,9 @@ func _check_right_of_way(player_body: Node3D, telemetry: CarTelemetry) -> void:
 			break
 
 		var traffic_forward := -traffic_car.global_transform.basis.z.normalized()
-		if traffic_forward.dot(-to_traffic.normalized()) > 0.5 and not telemetry.is_stopped:
+		# встречная машина на той же второстепенной дороге преимущества не имеет
+		var opposite := main_road_is_ew and absf(traffic_forward.x) < 0.7
+		if not opposite and traffic_forward.dot(-to_traffic.normalized()) > 0.5 and not telemetry.is_stopped:
 			var right_side := Vector3.UP.cross(_entry_forward).normalized()
 			var is_on_right := to_traffic.normalized().dot(right_side) > 0.35
 

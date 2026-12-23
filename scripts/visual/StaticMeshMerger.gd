@@ -7,7 +7,18 @@ extends RefCounted
 # Не трогаем: узлы со скриптом и всё внутри них (светофоры, переезд, машины, пешеходы, триггеры),
 # сетки с material_override (их цвет меняют на ходу), скрытые узлы.
 
-static func merge_tree(root: Node3D) -> int:
+# v8.11: город вчетверо больше, поэтому мелочь (скамейки, знаки, урны, тонкие детали) собирается в отдельную сетку
+# и вдали не рисуется, а совсем далёкие кварталы на слабых телефонах скрыты за ближними домами и дымкой.
+const DETAIL_SIZE := 3.6
+
+# [дальность мелочи, дальность крупных частей] от границы квартала; 0 — без ограничения
+static func _ranges() -> Array:
+	match GameSettings.graphics_quality:
+		GameSettings.GraphicsQuality.LOW: return [55.0, 220.0]
+		GameSettings.GraphicsQuality.MEDIUM: return [95.0, 300.0]
+	return [210.0, 0.0]
+
+static func merge_tree(root: Node3D, ranges: Array = [0.0, 0.0]) -> int:
 	if root == null or not root.is_inside_tree():
 		return 0
 	var inv := root.global_transform.affine_inverse()
@@ -20,6 +31,7 @@ static func merge_tree(root: Node3D) -> int:
 			continue
 		var mesh := mi.mesh
 		var xf := inv * mi.global_transform
+		var detail: bool = ranges[0] > 0.0 and (xf * mi.get_aabb()).get_longest_axis_size() < DETAIL_SIZE
 		for s in range(mesh.get_surface_count()):
 			if mesh is ArrayMesh and (mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
 				continue
@@ -34,31 +46,40 @@ static func merge_tree(root: Node3D) -> int:
 			else:
 				key = _mat_key(mat)
 			key += "|s" if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else "|n"
+			if detail:
+				key += "|d"
 			if not groups.has(key):
 				var st := SurfaceTool.new()
 				st.begin(Mesh.PRIMITIVE_TRIANGLES)
-				groups[key] = {"st": st, "mat": mat, "shadow": mi.cast_shadow}
+				groups[key] = {"st": st, "mat": mat, "shadow": mi.cast_shadow, "detail": detail}
 				order.append(key)
 			(groups[key]["st"] as SurfaceTool).append_from(_colored(mesh, s, tint, _uses_vertex_color(mat)), 0, xf)
 		merged.append(mi)
 	if merged.size() < 2:
 		return 0
-	# Отдельные экземпляры для теней и без теней
-	var with_shadow := ArrayMesh.new()
-	var no_shadow := ArrayMesh.new()
-	for key in order:
-		var g: Dictionary = groups[key]
-		var target := no_shadow if g["shadow"] == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else with_shadow
-		(g["st"] as SurfaceTool).commit(target)
-		target.surface_set_material(target.get_surface_count() - 1, g["mat"])
-	for am in [with_shadow, no_shadow]:
-		if am.get_surface_count() == 0:
-			continue
-		var out := MeshInstance3D.new()
-		out.name = "MergedStatic"
-		out.mesh = am
-		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if am == no_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		root.add_child(out)
+	# Отдельные экземпляры: с тенями и без, крупное и мелочь
+	for detail in [false, true]:
+		for shadow in [true, false]:
+			var am := ArrayMesh.new()
+			for key in order:
+				var g: Dictionary = groups[key]
+				if g["detail"] != detail or (g["shadow"] != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) != shadow:
+					continue
+				(g["st"] as SurfaceTool).commit(am)
+				am.surface_set_material(am.get_surface_count() - 1, g["mat"])
+			if am.get_surface_count() == 0:
+				continue
+			var out := MeshInstance3D.new()
+			out.name = "MergedDetail" if detail else "MergedStatic"
+			out.mesh = am
+			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var bb := am.get_aabb()
+			var reach: float = ranges[1 if not detail else 0]
+			# расстояние считается до середины сетки; горы, ограда и дальний фон видны всегда
+			if reach > 0.0 and maxf(bb.size.x, bb.size.z) < 170.0:
+				out.visibility_range_end = reach + maxf(bb.size.x, bb.size.z) * 0.5
+				out.visibility_range_end_margin = 6.0
+			root.add_child(out)
 	for mi in merged:
 		mi.get_parent().remove_child(mi)
 		mi.queue_free()
@@ -236,7 +257,7 @@ static func merge_city(city: Node3D) -> Dictionary:
 			continue
 		if c is Camera3D or c is Light3D or c is WorldEnvironment:
 			continue
-		var n := merge_tree(c)
+		var n := merge_tree(c, _ranges())
 		if n > 0:
 			roots += 1
 			total += n

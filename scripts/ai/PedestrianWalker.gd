@@ -42,8 +42,22 @@ func _ready() -> void:
 	for c in get_children():
 		if c is CollisionShape3D:
 			_col = c
+	begin()
+
+# v8.11: начать маршрут заново (CityLife переносит далёких пешеходов на улицы рядом с игроком)
+func assign(a: Vector3, b: Vector3, cw: CrosswalkTrigger) -> void:
+	if crosswalk:
+		crosswalk._on_body_exited(self)
+	point_a = a
+	point_b = b
+	crosswalk = cw
+	_path.clear()
+	begin()
+
+func begin() -> void:
 	global_position = point_a
 	_on_a_side = true
+	_set_present(true)
 	if crosswalk:
 		# разносим по времени: не все выходят к переходу одновременно
 		phase = Phase.INDOORS
@@ -111,7 +125,31 @@ func _physics_process(delta: float) -> void:
 		_:
 			_walk(delta)
 
+# v8.11: когда две машины стоят почти вплотную, обходы вокруг каждой сменяли друг друга каждый кадр
+# и пешеход замирал на дороге. Простоял 3 секунды — проходит в щель прямо поперёк улицы.
+var _stuck_t := 0.0
+var _squeeze_t := 0.0
+var _stuck_at := Vector3.INF
+
+func _check_stuck(delta: float) -> void:
+	_squeeze_t -= delta
+	if phase != Phase.CROSSING:
+		_stuck_t = 0.0
+		return
+	if global_position.distance_to(_stuck_at) > 0.3:
+		_stuck_at = global_position
+		_stuck_t = 0.0
+		return
+	_stuck_t += delta
+	if _stuck_t > 3.0:
+		_stuck_t = 0.0
+		_squeeze_t = 8.0
+		var goal := _curb(_on_a_side)
+		var dir := _across() * (-1.0 if _on_a_side else 1.0)
+		_path = [global_position + dir * maxf((goal - global_position).dot(dir), 0.0), goal]
+
 func _walk(delta: float) -> void:
+	_check_stuck(delta)
 	if _path.is_empty():
 		_arrived()
 		return
@@ -128,7 +166,7 @@ func _walk(delta: float) -> void:
 	var blocker := _blocking_vehicle(next)
 	if blocker == null:
 		blocker = _vehicle_on_segment(global_position, target)
-		if blocker != null and _car_speed(blocker) < 1.0:
+		if blocker != null and _car_speed(blocker) < 1.0 and _squeeze_t <= 0.0:
 			_plan_detour(blocker)
 			return
 		blocker = null
@@ -178,7 +216,8 @@ func _blocking_vehicle(next_pos: Vector3) -> Node3D:
 			continue
 		var inv := car.global_transform.affine_inverse()
 		var l := inv * next_pos
-		if absf(l.x) < CAR_HALF_W and absf(l.z) < CAR_HALF_L and l.y > -1.5 and l.y < 2.5:
+		var tight := 0.45 if _squeeze_t > 0.0 else 0.0
+		if absf(l.x) < CAR_HALF_W - tight and absf(l.z) < CAR_HALF_L - tight and l.y > -1.5 and l.y < 2.5:
 			var c := inv * global_position
 			if absf(c.x) < CAR_HALF_W and absf(c.z) < CAR_HALF_L:
 				continue  # машина сама наехала на место пешехода — даём ему выйти
@@ -218,10 +257,11 @@ func _car_speed(car: Node3D) -> float:
 		n = n.get_parent()
 	return 0.0
 
-# Обход стоящей машины по углам её габарита с запасом: пешеход проходит мимо, а не толкает
-func _plan_detour(car: Node3D) -> void:
+# Обход стоящей машины по углам её габарита с запасом: пешеход проходит мимо, а не толкает.
+# false — обход уже в пути, новых точек нет
+func _plan_detour(car: Node3D) -> bool:
 	if _path.is_empty():
-		return
+		return false
 	var xf := car.global_transform
 	var inv := xf.affine_inverse()
 	var p := inv * global_position
@@ -252,9 +292,10 @@ func _plan_detour(car: Node3D) -> void:
 	# Не вставляем повторно тот же обход
 	for q in pts:
 		if _path[0].distance_to(q) < 0.5:
-			return
+			return false
 	for k in range(pts.size() - 1, -1, -1):
 		_path.insert(0, pts[k])
+	return true
 
 func _nearest_corner(corners: Array, v: Vector2) -> int:
 	var best := 0

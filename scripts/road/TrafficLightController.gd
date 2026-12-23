@@ -65,10 +65,12 @@ func _apply_phase(new_phase: int) -> void:
 # (в это время по тем же шагам идёт поперечное направление). Для СЮ — сама фаза, для ЗВ — сдвиг на три.
 func _update_signals() -> void:
 	var blink_on := fmod(Time.get_ticks_msec() * 0.001, 1.0) < 0.55
-	_show_axis(_phase, ns_signals, ns_crosswalks, blink_on)
-	_show_axis((_phase + 3) % 6, ew_signals, ew_crosswalks, blink_on)
+	_show_axis(0, _phase, ns_signals, ns_crosswalks, blink_on)
+	_show_axis(1, (_phase + 3) % 6, ew_signals, ew_crosswalks, blink_on)
 
-func _show_axis(step: int, signals: Array[TrafficSignal3D], crosswalks: Array[CrosswalkTrigger], blink_on: bool) -> void:
+var _shown := {}
+
+func _show_axis(axis: int, step: int, signals: Array[TrafficSignal3D], crosswalks: Array[CrosswalkTrigger], blink_on: bool) -> void:
 	var left := maxf(_timer, 0.0)
 	var secs := 0.0
 	var lights := [false, false, false]
@@ -95,6 +97,11 @@ func _show_axis(step: int, signals: Array[TrafficSignal3D], crosswalks: Array[Cr
 
 	# Пешеходы идут, когда машинам этой улицы красный. Раньше зелёный у них был общий с машинами.
 	var ped_go := step == 3 or step == 4
+	# v8.11: светофоров стало в разы больше — трогаем их, только когда картинка меняется
+	var state := [step, int(ceil(secs)), lights[2], step == 4 and not blink_on]
+	if _shown.get(axis) == state:
+		return
+	_shown[axis] = state
 	for cw in crosswalks:
 		if cw:
 			cw.pedestrian_light_is_green = step == 3

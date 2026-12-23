@@ -6,7 +6,9 @@ enum BlockDistrict {
 	HOTEL_KAZAKHSTAN_DOSTYK,# Гостиница «Казахстан» + ТРЦ + стеклянные башни
 	SOVIET_MICRODISTRICT,   # Советские 5- и 9-этажки + дворовые магазины + АЗС
 	MODERN_BUSINESS_ALMATY, # Современные БЦ/ЖК + Банк + СпецЦОН + сквер
-	PANFILOV_PARK           # Парк 28 гвардейцев-панфиловцев с Вознесенским собором
+	PANFILOV_PARK,          # Парк 28 гвардейцев-панфиловцев с Вознесенским собором
+	CLASSIC_QUARTER,        # Старый центр: четыре сталинки разных цветов
+	OPERA                   # Театр оперы и балета имени Абая, рядом школа и сталинка
 }
 
 static func build_almaty_block(parent: Node3D, center: Vector3, size_x: float, size_z: float, district: BlockDistrict, yaw_deg: float = 0.0) -> void:
@@ -16,16 +18,7 @@ static func build_almaty_block(parent: Node3D, center: Vector3, size_x: float, s
 	root.rotation_degrees.y = yaw_deg
 	parent.add_child(root)
 
-	var is_winter := GameSettings.is_winter_season()
-	var ground_col := _season_ground_color()
-	_box(root, Vector3(0, 0.04, 0), Vector3(size_x, 0.12, size_z), VisualMaterials.grass(ground_col))
-	_add_box_collision(root, Transform3D(Basis(), Vector3(0, 0.04, 0)), Vector3(size_x, 0.12, size_z))
-
-	var walk_m := VisualMaterials.paving(is_winter)
-	_box(root, Vector3(0, 0.08, -size_z * 0.47), Vector3(size_x, 0.06, 4.2), walk_m)
-	_box(root, Vector3(0, 0.08, size_z * 0.47), Vector3(size_x, 0.06, 4.2), walk_m)
-	_box(root, Vector3(-size_x * 0.47, 0.08, 0), Vector3(4.2, 0.06, size_z), walk_m)
-	_box(root, Vector3(size_x * 0.47, 0.08, 0), Vector3(4.2, 0.06, size_z), walk_m)
+	block_base(root, size_x, size_z)
 
 	match district:
 		BlockDistrict.GOLDEN_SQUARE_STALINKA:
@@ -58,6 +51,21 @@ static func build_almaty_block(parent: Node3D, center: Vector3, size_x: float, s
 			_build_stalinka(root, Vector3(-15, 0, 17), 22.0, 14.0, 13.0, Color(0.84, 0.74, 0.58), Color(0.12, 0.42, 0.88)) # Банк / СпецЦОН
 			_build_modern_glass_tower(root, Vector3(18, 0, 17), 20.0, 14.0, 22.0, Color(0.76, 0.72, 0.66))
 
+		BlockDistrict.CLASSIC_QUARTER:
+			var walls := [Color(0.87, 0.74, 0.55), Color(0.84, 0.66, 0.55), Color(0.90, 0.86, 0.74), Color(0.72, 0.77, 0.70), Color(0.78, 0.70, 0.72)]
+			var signs := [Color(0.14, 0.62, 0.34), Color(0.56, 0.32, 0.14), Color(0.18, 0.54, 0.84), Color(0.88, 0.24, 0.18)]
+			var k := int(absf(center.x + center.z * 3.0)) / 5
+			_build_stalinka(root, Vector3(-17, 0, -18), 26.0, 13.0, 13.5, walls[k % 5], signs[k % 4])
+			_build_stalinka(root, Vector3(18, 0, -18), 24.0, 13.0, 12.0, walls[(k + 1) % 5], signs[(k + 1) % 4])
+			_build_stalinka(root, Vector3(-17, 0, 18), 24.0, 13.0, 12.0, walls[(k + 2) % 5], signs[(k + 2) % 4])
+			_build_stalinka(root, Vector3(18, 0, 18), 26.0, 13.0, 14.5, walls[(k + 3) % 5], signs[(k + 3) % 4])
+			_spawn_tree(root, Vector3(0, 0.1, 0), 1)
+
+		BlockDistrict.OPERA:
+			_build_stalinka(root, Vector3(-18, 0, -17), 24.0, 14.0, 13.5, Color(0.85, 0.72, 0.52), Color(0.14, 0.62, 0.34))
+			_build_school_building(root, Vector3(17, 0, -16))
+			HistoricLandmarks.opera(root, Vector3(0, 0, 11))
+
 		BlockDistrict.PANFILOV_PARK:
 			LandmarkFactory.panfilov_park(root, size_x, size_z)
 
@@ -67,9 +75,10 @@ static func build_almaty_block(parent: Node3D, center: Vector3, size_x: float, s
 		var offset: float = tree_offsets[idx]
 		if district != BlockDistrict.PANFILOV_PARK or offset > 0.0: # буквы «АЛМАТЫ» не заслоняем
 			_spawn_tree(root, Vector3(offset, 0.1, -size_z * 0.44), idx % 3)
-		_spawn_tree(root, Vector3(offset, 0.1, size_z * 0.44), (idx + 1) % 3)
+		if district != BlockDistrict.OPERA or absf(offset) > 20.0: # фасад оперы виден с проспекта
+			_spawn_tree(root, Vector3(offset, 0.1, size_z * 0.44), (idx + 1) % 3)
 
-	if district != BlockDistrict.PANFILOV_PARK:
+	if district != BlockDistrict.PANFILOV_PARK and district != BlockDistrict.OPERA:
 		CityDetailFactory.block_courtyard(root, size_x, size_z, district != BlockDistrict.HOTEL_KAZAKHSTAN_DOSTYK)
 
 	_spawn_street_furniture(root, Vector3(0.0, 0.12, -size_z * 0.45), 0.0)
@@ -77,6 +86,19 @@ static func build_almaty_block(parent: Node3D, center: Vector3, size_x: float, s
 	_spawn_street_furniture(root, Vector3(-size_x * 0.45, 0.12, 0.0), 90.0)
 	_spawn_street_furniture(root, Vector3(size_x * 0.45, 0.12, 0.0), -90.0)
 	AtmosphereFactory.scatter_grass(root, size_x * 0.5 - 4.6, -(size_z * 0.5 - 4.6), size_z * 0.5 - 4.6, 700)
+
+# Газон квартала и тротуары по четырём сторонам
+static func block_base(root: Node3D, size_x: float, size_z: float) -> void:
+	var is_winter := GameSettings.is_winter_season()
+	var ground_col := _season_ground_color()
+	_box(root, Vector3(0, 0.04, 0), Vector3(size_x, 0.12, size_z), VisualMaterials.grass(ground_col))
+	_add_box_collision(root, Transform3D(Basis(), Vector3(0, 0.04, 0)), Vector3(size_x, 0.12, size_z))
+
+	var walk_m := VisualMaterials.paving(is_winter)
+	_box(root, Vector3(0, 0.08, -size_z * 0.47), Vector3(size_x, 0.06, 4.2), walk_m)
+	_box(root, Vector3(0, 0.08, size_z * 0.47), Vector3(size_x, 0.06, 4.2), walk_m)
+	_box(root, Vector3(-size_x * 0.47, 0.08, 0), Vector3(4.2, 0.06, size_z), walk_m)
+	_box(root, Vector3(size_x * 0.47, 0.08, 0), Vector3(4.2, 0.06, size_z), walk_m)
 
 const FACES := [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]
 
@@ -641,10 +663,10 @@ static func build_alatau_mountains_backdrop(parent: Node3D) -> void:
 	var ground := MeshInstance3D.new()
 	ground.name = "SteppeGround"
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(1600.0, 1600.0)
+	pm.size = Vector2(2600.0, 2600.0)
 	pm.material = VisualMaterials.grass(hill_col.darkened(0.1))
 	ground.mesh = pm
-	ground.position = Vector3(0.0, -0.12, 0.0)
+	ground.position = Vector3(-95.0, -0.12, -90.0)
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	backdrop.add_child(ground)
 	# Твёрдая земля под всей картой: съехав с дороги, машина едет по траве, а не падает в пустоту
@@ -696,10 +718,10 @@ static func _build_mountain_ridge(low_col: Color) -> MeshInstance3D:
 	noise.frequency = 0.006
 	noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	noise.fractal_octaves = 5
-	var nx := 110
+	var nx := 142
 	var nz := 40
-	var x0 := -650.0
-	var x1 := 650.0
+	var x0 := -920.0
+	var x1 := 760.0
 	var z0 := 300.0
 	var z1 := 620.0
 	var rock := Color(0.36, 0.38, 0.42)
@@ -764,7 +786,7 @@ static func _build_mountain_ridge(low_col: Color) -> MeshInstance3D:
 	return mi
 
 # v8.3: силуэт города до горизонта (дальние дома без коллизий, одним MultiMesh — почти бесплатно)
-static func build_distant_skyline(parent: Node3D, center: Vector3) -> void:
+static func build_distant_skyline(parent: Node3D, center: Vector3, first_radius: float) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -789,14 +811,17 @@ static func build_distant_skyline(parent: Node3D, center: Vector3) -> void:
 	rng.seed = 2026
 	var items: Array = []
 	for ring in range(3):
-		var radius := 330.0 + ring * 70.0
-		var count := 70 + ring * 20
+		var radius := first_radius + ring * 75.0
+		var count := 96 + ring * 20
 		for i in range(count):
 			var ang := TAU * float(i) / float(count) + rng.randf_range(-0.02, 0.02)
 			var r := radius + rng.randf_range(-20.0, 20.0)
 			var pos := center + Vector3(cos(ang) * r, 0.0, sin(ang) * r)
 			# не закрываем Кок-Тобе и горы на юго-востоке
 			if pos.z > 200.0 and pos.x > 60.0:
+				continue
+			# и не ставим дома внутри карты
+			if pos.x > CityMap.MAP_MIN.x - 22.0 and pos.x < CityMap.MAP_MAX.x + 22.0 and pos.z > CityMap.MAP_MIN.y - 22.0 and pos.z < CityMap.MAP_MAX.y + 22.0:
 				continue
 			if pos.z > 270.0: # иначе дома торчат из склона гор
 				continue

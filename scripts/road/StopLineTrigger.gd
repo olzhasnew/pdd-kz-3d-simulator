@@ -3,7 +3,9 @@ extends Area3D
 
 enum ControlType {
 	TRAFFIC_LIGHT,
-	STOP_SIGN
+	STOP_SIGN,
+	MAIN_ROAD, # главная дорога: стоп-линии нет, только знак 2.1
+	NONE       # ничего не ставить (например, свои стоп-линии у ж/д переезда)
 }
 
 enum LightState { GREEN, GREEN_BLINKING, YELLOW, RED }
@@ -36,6 +38,8 @@ func _physics_process(delta: float) -> void:
 
 # Универсальная проверка для ИИ-трафика
 func is_blocked_for_approach(approach_forward: Vector3) -> bool:
+	if not _faces(approach_forward):
+		return false
 	if active_railway != null:
 		return active_railway.is_crossing_forbidden()
 	if active_regulator != null:
@@ -44,12 +48,20 @@ func is_blocked_for_approach(approach_forward: Vector3) -> bool:
 		return current_light != LightState.GREEN
 	return false
 
+# Стоп-линия действует только на тех, кто едет к ней спереди (сама линия смотрит на них локальной +Z)
+func _faces(forward: Vector3) -> bool:
+	if active_railway != null:
+		return true
+	return forward.dot(-global_transform.basis.z.normalized()) > 0.4
+
 func _on_body_entered(body: Node3D) -> void:
 	var telemetry := body.get_node_or_null("CarTelemetry") as CarTelemetry
 	if not telemetry:
 		return
-
-	if telemetry.current_lane and telemetry.current_lane.lane_type == LanePath.LaneType.ONCOMING:
+	if active_railway != null:
+		if telemetry.is_against_traffic():
+			return
+	elif not _faces(body.global_transform.basis.z.normalized()):
 		return
 
 	# 1. Контроль стоп-линии железнодорожного переезда (Раздел 15, п. 3 / п. 4 ПДД РК)

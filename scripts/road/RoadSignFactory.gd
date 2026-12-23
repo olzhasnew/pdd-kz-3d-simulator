@@ -16,7 +16,9 @@ enum SignType {
 	ROADWORKS_1_23,
 	CHILDREN_1_21,
 	RAILWAY_BARRIER_1_1,
-	RAILWAY_SINGLE_TRACK_1_3_1
+	RAILWAY_SINGLE_TRACK_1_3_1,
+	MAIN_ROAD_2_1,
+	SPEED_80
 }
 
 static var _texture_cache: Dictionary = {}
@@ -116,6 +118,10 @@ static func _svg_for(t: SignType) -> String:
 			return _wrap(ring + zero + "<path d='M41 68V32L25 57h24' fill='none' stroke='#111' stroke-width='7'/>")
 		SignType.SPEED_60:
 			return _wrap(ring + zero + "<circle cx='36' cy='57' r='8.5' fill='none' stroke='#111' stroke-width='7'/><path d='M28 57q0-18 14-23' fill='none' stroke='#111' stroke-width='7'/>")
+		SignType.SPEED_80:
+			return _wrap(ring + zero + "<circle cx='36' cy='42' r='7' fill='none' stroke='#111' stroke-width='6.5'/><circle cx='36' cy='57.5' r='8.5' fill='none' stroke='#111' stroke-width='6.5'/>")
+		SignType.MAIN_ROAD_2_1:
+			return _wrap("<path d='M50 2 98 50 50 98 2 50z' fill='#fff' stroke='#222' stroke-width='1.5'/><path d='M50 20 80 50 50 80 20 50z' fill='#f8c613'/>")
 		SignType.STOP_2_5:
 			return _wrap("<path d='M30 3h40l27 27v40L70 97H30L3 70V30z' fill='#fff'/><path d='M32 7h36l25 25v36L68 93H32L7 68V32z' fill='%s'/>" % RED
 				+ "<g fill='none' stroke='#fff' stroke-width='5.5'><path d='M28 41q-3-4-8-3t-4 6 6 6 6 7-5 6-8-3'/><path d='M31 39.5h16M39 39v24'/><ellipse cx='58' cy='50.5' rx='6.5' ry='10.5'/><path d='M72 63V39.5h6q7 0 7 6.5t-7 6.5h-6'/></g>")

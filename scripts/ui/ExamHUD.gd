@@ -71,6 +71,10 @@ var _cam_name_last: String = ""
 var _cam_timer: float = 0.0
 var _mirror_text_last: String = ""
 var _mirror_timer: float = 3.0
+# v8.11: карточка открытой достопримечательности
+var _sight_panel: PanelContainer = null
+var _sight_label: Label = null
+var _sight_timer: float = 0.0
 
 func _ready() -> void:
 	if violation_popup: violation_popup.visible = false
@@ -93,7 +97,7 @@ func _ready() -> void:
 			GameSettings.GameMode.PARALLEL_PARKING_DRILL:
 				instructor_label.text = tr("Параллельная парковка (ул. Сатпаева): Вкл. правый поворотник [E], заезд задним ходом [↓], бордюр ≤ 40 см")
 			GameSettings.GameMode.REGULATOR_DRILL:
-				instructor_label.text = tr("Регулировщик (Абылай хана / Гоголя): Следите за положением корпуса и жезла (Раздел 5, п. 10 ПДД РК)!")
+				instructor_label.text = tr("Регулировщик (Абылай хана / Толе би): Следите за положением корпуса и жезла (Раздел 5, п. 10 ПДД РК)!")
 			GameSettings.GameMode.RAILWAY_DRILL:
 				instructor_label.text = tr("Ж/Д переезд Алматы-2 (Раздел 15 ПДД РК): Остановитесь на красный сигнал, пропустите поезд КТЖ и езжайте на БЕЛО-ЛУННЫЙ!")
 			_:
@@ -158,6 +162,7 @@ func _ready() -> void:
 	if dashboard_button: dashboard_button.pressed.connect(_on_dashboard_pressed)
 	if menu_button: menu_button.pressed.connect(_on_menu_pressed)
 	_build_city_drive_button()
+	_connect_sights.call_deferred()
 	_build_f1_hint()
 	if speed_label:
 		speed_label.add_theme_font_size_override("font_size", 28)
@@ -231,6 +236,41 @@ func _update_start_panel(delta: float) -> void:
 			lines.remove_at(lines.find(""))
 	_start_label.text = "\n".join(lines)
 
+func _connect_sights() -> void:
+	var tracker := get_tree().get_first_node_in_group("sights_tracker") as SightsTracker
+	if tracker == null:
+		return
+	_sight_panel = PanelContainer.new()
+	_sight_panel.name = "SightPanel"
+	_sight_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.09, 0.16, 0.88)
+	sb.border_color = Color(1.0, 0.80, 0.20, 0.95)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(10)
+	_sight_panel.add_theme_stylebox_override("panel", sb)
+	_sight_label = Label.new()
+	_sight_label.add_theme_font_size_override("font_size", 16)
+	_sight_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sight_panel.add_child(_sight_label)
+	_sight_panel.visible = false
+	add_child(_sight_panel)
+	# на компьютере — внизу по центру, на телефоне место выбирает _layout_touch_hud
+	_sight_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_sight_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_sight_panel.offset_left = -210.0
+	_sight_panel.offset_right = 350.0
+	_sight_panel.offset_bottom = -70.0
+	_sight_panel.offset_top = -160.0
+	tracker.sight_opened.connect(_on_sight_opened)
+
+func _on_sight_opened(sight: Dictionary, opened_count: int, total: int) -> void:
+	var progress := tr("Вы открыли все достопримечательности Алматы!") if opened_count >= total else tr("Открыто мест: %d из %d") % [opened_count, total]
+	_sight_label.text = "★ %s\n%s\n%s" % [tr(sight["title"]), tr(sight["fact"]), progress]
+	_sight_timer = 9.0
+	_sight_panel.visible = true
+
 func _build_f1_hint() -> void:
 	_f1_hint = Label.new()
 	_f1_hint.name = "F1Hint"
@@ -260,6 +300,10 @@ func _show_instructor_panel(seconds: float = 8.0) -> void:
 		(instructor_label.get_parent() as Control).visible = true
 
 func _update_compact_hud(delta: float) -> void:
+	if _sight_panel and _sight_panel.visible:
+		_sight_timer -= delta
+		if _sight_timer <= 0.0 or PddManager.is_in_replay:
+			_sight_panel.visible = false
 	# Панель инструктора — только пока есть свежее указание
 	if instructor_label and instructor_label.get_parent() is Control:
 		_instr_timer -= delta
@@ -326,8 +370,8 @@ func _layout_touch_hud() -> void:
 		msg.position.x = maxf(scr.x * 0.5 - half, x + speed_size.x + 8.0)
 		msg.size.x = minf(scr.x * 0.5 + half, right) - msg.position.x
 
-	for panel: Control in [instr, violation_popup]:
-		if panel.visible:
+	for panel: Control in [instr, violation_popup, _sight_panel]:
+		if panel and panel.visible:
 			var h := maxf(44.0, panel.get_combined_minimum_size().y)
 			_place(panel, Rect2(msg.position.x, y, msg.size.x, h))
 			y += h + 8.0

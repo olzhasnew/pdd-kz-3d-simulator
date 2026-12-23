@@ -52,7 +52,7 @@ func _physics_process(_delta: float) -> void:
 		return
 
 	var lane := telemetry.current_lane
-	if lane.lane_type == LanePath.LaneType.ONCOMING:
+	if telemetry.is_against_traffic():
 		return
 
 	if has_active_task and expected_turn == LanePath.TurnDirection.PULL_OVER:

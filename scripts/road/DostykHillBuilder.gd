@@ -4,7 +4,7 @@ extends Node3D
 const LANE_WIDTH := 3.75
 
 # Строит 2-ступенчатый рельефный подъем вверх по пр. Достык (от перекрестка Сатпаева/Достык на юг к Медеу)
-static func build_dostyk_hill_route(parent: Node3D, start_origin: Vector3, instructor: DrivingInstructor) -> Dictionary:
+static func build_dostyk_hill_route(parent: Node3D, start_origin: Vector3, instructor: DrivingInstructor, down_turns: Array) -> Dictionary:
 	var root := Node3D.new()
 	root.name = "DostykHill_MedeuRoute"
 	parent.add_child(root)
@@ -21,7 +21,8 @@ static func build_dostyk_hill_route(parent: Node3D, start_origin: Vector3, instr
 		len_1,
 		true,
 		50.0,
-		true
+		true,
+		down_turns
 	)
 
 	var end_1 := start_origin + Vector3(0.0, len_1 * sin(deg_to_rad(pitch_1)), len_1 * cos(deg_to_rad(pitch_1)))
@@ -111,8 +112,16 @@ static func build_dostyk_hill_route(parent: Node3D, start_origin: Vector3, instr
 	(seg_1["left"] as LanePath).next_lanes.assign([seg_2["left"]])
 	(seg_1["right"] as LanePath).next_lanes.assign([seg_2["right"]])
 
+	(seg_2["oncoming"][0] as LanePath).next_lanes.assign([seg_1["oncoming"][0]])
+	(seg_2["oncoming"][1] as LanePath).next_lanes.assign([seg_1["oncoming"][1]])
+
+	# v8.11: спуск тоже заканчивается светофором — внизу перекрёсток с ул. Сатпаева
+	var down_line := RoadTileGenerator._create_stop_line(seg_1["root"], Vector3(LANE_WIDTH, 0.5, 4.5), LANE_WIDTH * 2.0, StopLineTrigger.ControlType.TRAFFIC_LIGHT)
+	var down_signal := TrafficSignal3D.create(root, start_origin + Vector3(LANE_WIDTH * 2.0 + 1.0, 0.35, 4.5), 0.0, 0.0, 0.0)
+
 	return {
 		"root": root,
+		"down": {"right": seg_1["oncoming"][1], "left": seg_1["oncoming"][0], "stop_line": down_line, "crosswalk": null, "signal": down_signal},
 		"seg_1": seg_1,
 		"seg_2": seg_2,
 		"stop_line": seg_1["stop_line"],
@@ -128,7 +137,8 @@ static func _build_sloped_road_segment(
 	length: float,
 	has_bus_lane: bool,
 	speed_limit: float,
-	with_traffic_light: bool
+	with_traffic_light: bool,
+	down_turns: Array = [LanePath.TurnDirection.STRAIGHT, LanePath.TurnDirection.STRAIGHT | LanePath.TurnDirection.U_TURN]
 ) -> Dictionary:
 	# Корневой узел привязан к началу подъема; поворот вокруг X на -pitch_deg направляет локальный +Z вверх в гору!
 	var ramp := Node3D.new()
@@ -205,15 +215,17 @@ static func _build_sloped_road_segment(
 	var down_1 := _make_lane(
 		ramp, seg_name + "_down_1", street_title,
 		Vector3(LANE_WIDTH * 0.5, 0.06, length), Vector3(LANE_WIDTH * 0.5, 0.06, 0.0),
-		LanePath.LaneType.ONCOMING, LanePath.TurnDirection.STRAIGHT, speed_limit, false
+		LanePath.LaneType.REGULAR, down_turns[1], speed_limit, false
 	)
 	var down_2 := _make_lane(
 		ramp, seg_name + "_down_2", street_title,
 		Vector3(LANE_WIDTH * 1.5, 0.06, length), Vector3(LANE_WIDTH * 1.5, 0.06, 0.0),
-		LanePath.LaneType.ONCOMING, LanePath.TurnDirection.STRAIGHT, speed_limit, false
+		LanePath.LaneType.REGULAR, down_turns[0], speed_limit, true
 	)
 	right_up.parallel_lanes = [left_up]
 	left_up.parallel_lanes = [right_up]
+	down_1.parallel_lanes = [down_2]
+	down_2.parallel_lanes = [down_1]
 
 	# Знак крутого подъема (1.14) и Bus Lane на старте подъема
 	RoadSignFactory.spawn_sign(ramp, Vector3(-total_width * 0.5 - 0.9, 0.0, 6.0), RoadSignFactory.SignType.STEEP_HILL_1_14, false, 180.0)

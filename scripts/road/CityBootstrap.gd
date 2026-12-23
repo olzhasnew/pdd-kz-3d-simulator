@@ -20,6 +20,11 @@ func _ready() -> void:
 	var merged := StaticMeshMerger.merge_city(self)
 	print_verbose("StaticMeshMerger: ", merged)
 
+	if GameSettings.current_mode == GameSettings.GameMode.FREE_DRIVE:
+		var sights := SightsTracker.new()
+		sights.name = "SightsTracker"
+		add_child(sights)
+
 	_position_player_for_mode()
 	ProgressManager.begin_session(instructor)
 	if tutorial_director:
@@ -36,7 +41,7 @@ func _position_player_for_mode() -> void:
 
 		GameSettings.GameMode.RAILWAY_DRILL:
 			# Старт на северном выезде пр. Назарбаева (Алматы-2) за 28 м перед Ж/Д переездом со шлагбаумом!
-			player_car.set_spawn_transform(Vector3(1.875, 0.65, -124.0), Vector3(0.0, 180.0, 0.0))
+			player_car.set_spawn_transform(Vector3(1.875, 0.65, CityMap.RAIL_Z + 31.0), Vector3(0.0, 180.0, 0.0))
 			GameSettings.speak_instruction(
 				tr("Тренировка проезда железнодорожного переезда по Разделу 15 ПДД РК. Остановитесь у стоп-линии на красный сигнал, пропустите поезд и проезжайте только на бело-лунный мигающий сигнал."),
 				"Теміржол өткелінен өту жаттығуы. Қызыл сигналда тоқтап, пойызды өткізіңіз, тек ақ-ай түсті сигналда жүріңіз.",
@@ -44,7 +49,7 @@ func _position_player_for_mode() -> void:
 			)
 
 		GameSettings.GameMode.REGULATOR_DRILL:
-			# Старт на пр. Абылай хана за 28 м перед перекрестком с 3D-регулировщиком (ул. Гоголя)!
+			# Старт на пр. Абылай хана за 28 м перед перекрестком с 3D-регулировщиком (ул. Толе би)!
 			player_car.set_spawn_transform(Vector3(-95.0 + 1.875, 0.65, -62.0), Vector3(0.0, 180.0, 0.0))
 			GameSettings.speak_instruction(
 				tr("Тренировка проезда перекрестка с регулировщиком по Разделу 5, пункту 10 ПДД РК. Жесты регулировщика имеют приоритет над светофором!"),
@@ -125,239 +130,206 @@ func _spawn_weather_particles() -> void:
 
 	player_car.add_child(particles)
 
+# v8.11: город собирается по плану CityMap — 5 проспектов с севера на юг и 6 улиц с запада на восток,
+# все с движением в обе стороны. Старый центр (учебные задания) остался на прежних координатах.
 func _build_almaty_city_network() -> void:
 	var step := 95.0
-	var coords := [-step, 0.0, step]
+	var north := Vector2i(CityMap.COL_NAZARBAYEV, 0)
+	var foot := Vector2i(CityMap.COL_DOSTYK, CityMap.ROW_SATPAYEV)
 
-	# 1. Перекрестки Алматы (включая «вафельную» разметку 1.26 на Абая/Достык и Гоголя/Назарбаева!)
-	var inter_abylai_gogol: IntersectionController = null
-	for ix in range(3):
-		for iz in range(3):
-			var inter_name := "Inter_%d_%d" % [ix, iz]
-			var mode := IntersectionController.PriorityMode.SIGNALIZED
-			var waffle := false
-			if ix == 1 and iz == 1:
-				mode = IntersectionController.PriorityMode.ROUNDABOUT_ENTRY
-			elif ix == 0 and iz == 1:
-				mode = IntersectionController.PriorityMode.GIVE_WAY
-			elif (ix == 2 and iz == 1) or (ix == 1 and iz == 0):
-				waffle = true
-			var ic_node := RoadTileGenerator.build_intersection(self, inter_name, Vector3(coords[ix], 0.0, coords[iz]), instructor, mode, waffle)
-			if ix == 0 and iz == 0:
-				inter_abylai_gogol = ic_node
+	# 1. Перекрёстки и улицы
+	var roads := CityRoads.new(self, instructor)
+	roads.build_junctions()
+	roads.build_streets()
 
-	# 2. 4 района Алматы (Сталинки + Школа №25, Гостиница Казахстан + ТРЦ, Панельки + АЗС, БЦ/ЖК)
-	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 0.5, 0.0, -step * 0.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.GOLDEN_SQUARE_STALINKA)
-	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(step * 0.5, 0.0, -step * 0.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.HOTEL_KAZAKHSTAN_DOSTYK)
-	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 0.5, 0.0, step * 0.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.SOVIET_MICRODISTRICT)
-	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(step * 0.5, 0.0, step * 0.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.MODERN_BUSINESS_ALMATY)
-	# v8.3: внешние кварталы — у крайних улиц больше нет пустого поля с одной стороны
-	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 1.5, 0.0, -step * 0.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.SOVIET_MICRODISTRICT, 180.0)
-	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 1.5, 0.0, step * 0.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.MODERN_BUSINESS_ALMATY, 90.0)
-	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 0.5, 0.0, step * 1.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.PANFILOV_PARK)
-	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(step * 0.5, 0.0, step * 1.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.SOVIET_MICRODISTRICT, 90.0)
-	AlmatyArchitectureFactory.build_almaty_block(self, Vector3(-step * 1.5, 0.0, step * 1.5), 76.0, 76.0, AlmatyArchitectureFactory.BlockDistrict.MODERN_BUSINESS_ALMATY, 270.0)
-	AlmatyArchitectureFactory.build_distant_skyline(self, Vector3(40.0, 0.0, 20.0))
-	# v8.6: улицы-кварталы там, где раньше дорога выходила в пустое поле (север за ул. Гоголя, восток за пр. Достык)
-	CityDetailFactory.build_street_row(self, Vector3(-142.5, 0.0, -126.0), 72.0, 40.0, 0.0, 11)
-	CityDetailFactory.build_street_row(self, Vector3(-49.0, 0.0, -126.0), 74.0, 40.0, 0.0, 12)
-	CityDetailFactory.build_street_row(self, Vector3(49.0, 0.0, -126.0), 74.0, 40.0, 0.0, 13)
-	CityDetailFactory.build_street_row(self, Vector3(131.0, 0.0, -126.0), 52.0, 40.0, 0.0, 14)
-	CityDetailFactory.build_street_row(self, Vector3(131.0, 0.0, -47.5), 76.0, 52.0, -90.0, 15)
-	CityDetailFactory.build_street_row(self, Vector3(131.0, 0.0, 47.5), 76.0, 52.0, -90.0, 16)
-	# Ограда по краю карты и тупик в конце проспекта у вокзала — дальше ехать некуда, а не «обрыв»
-	CityDetailFactory.perimeter_fence(self, Vector2(-196.0, -252.0), Vector2(294.0, 286.0))
-	CityDetailFactory.dead_end_barrier(self, Vector3(0.0, 0.0, -229.5), 28.0, 0.0)
+	# 2. Кварталы и достопримечательности
+	_build_blocks()
 
-	# 3. Улицы Алматы
-	var r_abylai_1 := RoadTileGenerator.build_straight_road(self, "AbylaiKhan_1", "пр. Абылай хана", Vector3(-step, 0, step * 0.5), 0.0, 80.0, false, 60.0, StopLineTrigger.ControlType.STOP_SIGN)
-	var r_abylai_2 := RoadTileGenerator.build_straight_road(self, "AbylaiKhan_2", "пр. Абылай хана", Vector3(-step, 0, -step * 0.5), 0.0, 80.0, false, 60.0)
+	# 3. Подъём по пр. Достык к Медеу
+	var hill := DostykHillBuilder.build_dostyk_hill_route(self, Vector3(step, 0.0, step + 7.5), instructor, roads.turns_at(foot, 0))
+	roads.leaving[[foot, 2]] = hill["seg_1"]
+	roads.register(hill["down"], foot, 0)
 
-	var r_gogol_1 := RoadTileGenerator.build_straight_road(self, "Gogol_1", "ул. Гоголя (Зона школы)", Vector3(-step * 0.5, 0, -step), -90.0, 80.0, false, 40.0)
-	var r_gogol_2 := RoadTileGenerator.build_straight_road(self, "Gogol_2", "ул. Гоголя", Vector3(step * 0.5, 0, -step), -90.0, 80.0, false, 60.0)
+	# 4. Северный выезд пр. Назарбаева через железную дорогу (раздел 15 ПДД РК)
+	var rail_avenue := _build_rail_avenue(roads.turns_at(north, 2))
+	roads.leaving[[north, 0]] = rail_avenue
+	roads.register(rail_avenue["back"], north, 2)
 
-	var r_dostyk_1 := RoadTileGenerator.build_straight_road(self, "Dostyk_1", "пр. Достык", Vector3(step, 0, -step * 0.5), 180.0, 80.0, true, 60.0)
-	var r_dostyk_2 := RoadTileGenerator.build_straight_road(self, "Dostyk_2", "пр. Достык", Vector3(step, 0, step * 0.5), 180.0, 80.0, true, 60.0)
+	# 5. Дорожный граф и светофоры
+	roads.link_all()
+	add_child(roads.traffic_lights())
+	_spawn_hazards(step)
 
-	var r_satpayev_1 := RoadTileGenerator.build_straight_road(self, "Satpayev_1", "ул. Сатпаева", Vector3(step * 0.5, 0, step), 90.0, 80.0, false, 40.0)
-	var r_satpayev_2 := RoadTileGenerator.build_straight_road(self, "Satpayev_2", "ул. Сатпаева", Vector3(-step * 0.5, 0, step), 90.0, 80.0, false, 40.0, StopLineTrigger.ControlType.TRAFFIC_LIGHT, true, true)
+	# 6. Регулировщик на перекрёстке пр. Абылай хана / ул. Толе би (раздел 5, п. 10 ПДД РК)
+	if GameSettings.enable_regulator_in_city or GameSettings.current_mode == GameSettings.GameMode.REGULATOR_DRILL:
+		var at := Vector2i(CityMap.COL_ABYLAI, CityMap.ROW_TOLE_BI)
+		var reg := TrafficRegulator3D.new()
+		reg.name = "AlmatyTrafficRegulator"
+		reg.position = CityMap.node_pos(at.x, at.y)
+		add_child(reg)
+		(roads.junctions[at] as IntersectionController).active_regulator = reg
+		for dir in range(4):
+			var half := roads.half_at(at, dir)
+			if not half.is_empty() and half["stop_line"]:
+				(half["stop_line"] as StopLineTrigger).active_regulator = reg
 
-	var r_nazarbayev_1 := RoadTileGenerator.build_straight_road(self, "Nazarbayev_1", "пр. Назарбаева", Vector3(0, 0, step * 0.5), 0.0, 80.0, true, 60.0)
-	var r_nazarbayev_2 := RoadTileGenerator.build_straight_road(self, "Nazarbayev_2", "пр. Назарбаева", Vector3(0, 0, -step * 0.5), 0.0, 80.0, true, 60.0)
+	# 7. Порталы фотовидеофиксации «Сергек»
+	_spawn_sergek_gantry("Сергек • пр. Достык (Bus Lane)", Vector3(step, 0.0, -step * 0.5), 180.0, 60.0, true)
+	_spawn_sergek_gantry("Сергек • пр. Назарбаева (Bus Lane)", Vector3(0.0, 0.0, step * 0.5), 0.0, 60.0, true)
+	_spawn_sergek_gantry("Сергек • ул. Сатпаева (40 км/ч)", Vector3(step * 0.5, 0.0, step), 90.0, 40.0, false)
+	_spawn_sergek_gantry("Сергек • пр. Аль-Фараби (80 км/ч)", Vector3(-step * 1.5, 0.0, step * 2.0), -90.0, 80.0, false)
 
-	var r_abay_1 := RoadTileGenerator.build_straight_road(self, "Abay_1", "пр. Абая", Vector3(-step * 0.5, 0, 0), -90.0, 80.0, false, 40.0)
-	var r_abay_2 := RoadTileGenerator.build_straight_road(self, "Abay_2", "пр. Абая", Vector3(step * 0.5, 0, 0), -90.0, 80.0, false, 40.0)
+	# 8. Машины и пешеходы. Дальше их держит рядом с игроком CityLife.
+	var life := CityLife.new()
+	life.name = "CityLife"
+	add_child(life)
+	for tile in roads.roads:
+		var road: Dictionary = roads.roads[tile]
+		for half in [road, road["back"]]:
+			life.add_road(half)
+			if half["crosswalk"]:
+				life.add_crosswalk(half["crosswalk"])
+			var node: Node3D = half["root"]
+			life.add_sidewalk(node.to_global(Vector3(11.5, 0.10, 24.0)), node.to_global(Vector3(11.5, 0.10, -24.0)))
+	_spawn_traffic(roads)
+	_spawn_diverse_almaty_npcs(step, roads)
 
-	var dostyk_hill := DostykHillBuilder.build_dostyk_hill_route(self, Vector3(step, 0.0, step + 7.5), instructor)
+func _build_blocks() -> void:
+	const B := AlmatyArchitectureFactory.BlockDistrict
+	# [x, z, что стоит, поворот]; строка — особое здание, число — обычный квартал
+	var blocks := [
+		# между Райымбека и Гоголя
+		[-237.5, -237.5, B.SOVIET_MICRODISTRICT, 90.0], [-142.5, -237.5, B.CLASSIC_QUARTER, 0.0],
+		[-47.5, -237.5, "tsum", 0.0], [47.5, -237.5, "bazaar", 0.0],
+		# между Гоголя и Толе би
+		[-237.5, -142.5, B.CLASSIC_QUARTER, 0.0], [-142.5, -142.5, B.CLASSIC_QUARTER, 90.0],
+		[-47.5, -142.5, "gov_house", 0.0], [47.5, -142.5, B.PANFILOV_PARK, 0.0],
+		# между Толе би и Абая
+		[-237.5, -47.5, "nikolsky", -90.0], [-142.5, -47.5, B.CLASSIC_QUARTER, 180.0],
+		[-47.5, -47.5, B.OPERA, 0.0], [47.5, -47.5, B.HOTEL_KAZAKHSTAN_DOSTYK, 0.0],
+		# между Абая и Сатпаева
+		[-237.5, 47.5, "kaznitu", 0.0], [-142.5, 47.5, B.MODERN_BUSINESS_ALMATY, 90.0],
+		[-47.5, 47.5, B.SOVIET_MICRODISTRICT, 0.0], [47.5, 47.5, B.MODERN_BUSINESS_ALMATY, 0.0],
+		# между Сатпаева и Аль-Фараби
+		[-237.5, 142.5, "esentai", 0.0], [-142.5, 142.5, "nurly_tau", 0.0],
+		[-47.5, 142.5, "republic", 180.0], [47.5, 142.5, "museum", -90.0],
+	]
+	for q in blocks:
+		var at := Vector3(q[0], 0.0, q[1])
+		if q[2] is String:
+			HistoricLandmarks.block(self, q[2], at, 76.0, 76.0, q[3])
+		else:
+			AlmatyArchitectureFactory.build_almaty_block(self, at, 76.0, 76.0, q[2], q[3])
+	# вокзал в начале пр. Абылай хана, здания за пр. Достык и за ул. Байтурсынова
+	HistoricLandmarks.block(self, "station", Vector3(-95.0, 0.0, -320.0), 84.0, 44.0, 0.0)
+	HistoricLandmarks.block(self, "mosque", Vector3(131.0, 0.0, -237.5), 76.0, 52.0, -90.0)
+	HistoricLandmarks.block(self, "arasan", Vector3(131.0, 0.0, -142.5), 76.0, 52.0, -90.0)
+	HistoricLandmarks.block(self, "palace", Vector3(131.0, 0.0, -37.0), 92.0, 52.0, -90.0)
+	HistoricLandmarks.block(self, "auezov", Vector3(-321.0, 0.0, -47.5), 76.0, 52.0, 90.0)
+	HistoricLandmarks.block(self, "circus", Vector3(-321.0, 0.0, 47.5), 76.0, 52.0, 90.0)
+	# у остальных крайних улиц — ряды домов: [x, z, длина, глубина, поворот]
+	var rows := [
+		[-237.5, -316.0, 76.0, 40.0, 0.0], [-164.0, -316.0, 50.0, 40.0, 0.0], [-32.0, -316.0, 40.0, 40.0, 0.0],
+		[49.0, -316.0, 74.0, 40.0, 0.0], [131.0, -316.0, 52.0, 40.0, 0.0],
+		[131.0, 47.5, 76.0, 52.0, -90.0],
+		[-321.0, -237.5, 76.0, 52.0, 90.0], [-321.0, -142.5, 76.0, 52.0, 90.0], [-321.0, 142.5, 76.0, 52.0, 90.0],
+		[-237.5, 226.0, 76.0, 52.0, 180.0], [-142.5, 226.0, 76.0, 52.0, 180.0], [-47.5, 226.0, 76.0, 52.0, 180.0],
+		[24.0, 226.0, 50.0, 52.0, 180.0],
+		[34.0, -384.0, 60.0, 40.0, -90.0], [-34.0, -384.0, 60.0, 40.0, 90.0],
+	]
+	for i in range(rows.size()):
+		var r: Array = rows[i]
+		CityDetailFactory.build_street_row(self, Vector3(r[0], 0.0, r[1]), r[2], r[3], r[4], 11 + i)
+	AlmatyArchitectureFactory.build_distant_skyline(self, Vector3(-49.0, 0.0, -78.0), 410.0)
+	# Ограда по краю карты и тупик за переездом — дальше ехать некуда, а не «обрыв»
+	CityDetailFactory.perimeter_fence(self, CityMap.MAP_MIN, CityMap.MAP_MAX)
+	CityDetailFactory.dead_end_barrier(self, Vector3(0.0, 0.0, CityMap.RAIL_Z - 74.5), 28.0, 0.0)
 
-	# Северная магистраль к вокзалу «Алматы-2» с 3D железнодорожным переездом (Раздел 15 ПДД РК)
-	var r_rail_avenue := RoadTileGenerator.build_straight_road(
-		self,
-		"Almaty2_RailwayAvenue",
-		"пр. Назарбаева (Ж/Д переезд Алматы-2)",
-		Vector3(0.0, 0.0, -step - 60.0),
-		0.0,
-		105.0,
-		false,
-		40.0,
-		StopLineTrigger.ControlType.TRAFFIC_LIGHT,
-		false
-	)
-	# Отключаем стандартную стоп-линию конца этого сегмента, так как внутри него стоит ж/д переезд со своими стоп-линиями
-	if r_rail_avenue["stop_line"]:
-		r_rail_avenue["stop_line"].queue_free()
-	if r_rail_avenue["signal"]:
-		r_rail_avenue["signal"].queue_free()
+func _build_rail_avenue(back_turns: Array) -> Dictionary:
+	var at := Vector3(CityMap.XS[CityMap.COL_NAZARBAYEV], 0.0, CityMap.RAIL_Z)
+	# У переезда свои стоп-линии; на южном конце — обычный светофор на пр. Райымбека
+	var r := RoadTileGenerator.build_straight_road(self, "Almaty2_RailwayAvenue", "пр. Назарбаева (Ж/Д переезд Алматы-2)",
+		at, 0.0, CityMap.RAIL_AVENUE_LEN, false, 40.0, StopLineTrigger.ControlType.NONE, false, false, {
+			"back_control": StopLineTrigger.ControlType.TRAFFIC_LIGHT,
+			"back_crosswalk": true,
+			"back_turns": back_turns,
+		})
+	var crossing := RailwayCrossing3D.new()
+	crossing.name = "Almaty2_RailwayCrossing"
+	crossing.position = at
+	add_child(crossing)
 
-	var railway_crossing := RailwayCrossing3D.new()
-	railway_crossing.name = "Almaty2_RailwayCrossing"
-	railway_crossing.position = Vector3(0.0, 0.0, -step - 60.0)
-	add_child(railway_crossing)
+	# Разворотная площадка за переездом
+	var square := StaticBody3D.new()
+	square.name = "Almaty2_StationSquare"
+	square.position = at + Vector3(0.0, 0.0, -62.0)
+	add_child(square)
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(26.0, 0.4, 22.0)
+	col.shape = box
+	col.position.y = -0.2
+	square.add_child(col)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(26.0, 0.06, 22.0)
+	bm.material = VisualMaterials.asphalt()
+	mi.mesh = bm
+	mi.position.y = -0.03
+	square.add_child(mi)
+	return r
 
-	# Разворотная площадка за переездом (Алматы-2)
-	var rail_turnaround := StaticBody3D.new()
-	rail_turnaround.name = "Almaty2_StationSquare"
-	rail_turnaround.position = Vector3(0.0, 0.0, -step - 122.0)
-	add_child(rail_turnaround)
-	var rt_col := CollisionShape3D.new()
-	var rt_box := BoxShape3D.new()
-	rt_box.size = Vector3(26.0, 0.4, 22.0)
-	rt_col.shape = rt_box
-	rt_col.position.y = -0.2
-	rail_turnaround.add_child(rt_col)
-	var rt_mi := MeshInstance3D.new()
-	var rt_bm := BoxMesh.new()
-	rt_bm.size = Vector3(26.0, 0.06, 22.0)
-	var rt_mat := VisualMaterials.asphalt()
-	rt_bm.material = rt_mat
-	rt_mi.mesh = rt_bm
-	rt_mi.position.y = -0.03
-	rail_turnaround.add_child(rt_mi)
-
-	# 4. Локальные дорожные помехи: Школьные «лежачие полицейские», Ремонт дороги (1.23) и Черный гололед!
+func _spawn_hazards(step: float) -> void:
+	# «Лежачие полицейские» у школы, ремонт дороги (1.23) и чёрный гололёд
 	RoadSignFactory.spawn_sign(self, Vector3(-68.0, 0.0, -step + 8.5), RoadSignFactory.SignType.CHILDREN_1_21, false, -90.0)
+	RoadSignFactory.spawn_sign(self, Vector3(-24.0, 0.0, -step - 8.5), RoadSignFactory.SignType.CHILDREN_1_21, false, 90.0)
 	RoadHazardFactory.spawn_speed_bump(self, Vector3(-56.0, 0.0, -step), 15.0, 90.0)
 	RoadHazardFactory.spawn_speed_bump(self, Vector3(-34.0, 0.0, -step), 15.0, 90.0)
-
-	# Ремонт дороги в правой полосе на ул. Гоголя (восточный участок)
 	RoadHazardFactory.spawn_roadworks_zone(self, Vector3(42.0, 0.0, -step + 5.6), -90.0)
-
-	# Участки черного гололеда (активны зимой или в гололед перед перекрестками и на склоне Достык)
 	if GameSettings.is_winter_season():
 		RoadHazardFactory.spawn_black_ice_patch(self, Vector3(-step + 3.75, 0.0, -24.0), 7.0, 14.0)
 		RoadHazardFactory.spawn_black_ice_patch(self, Vector3(step - 3.75, 0.0, 32.0), 7.0, 14.0)
 		RoadHazardFactory.spawn_black_ice_patch(self, Vector3(38.0, 0.0, step - 3.75), 14.0, 7.0)
+		RoadHazardFactory.spawn_black_ice_patch(self, Vector3(-150.0, 0.0, step * 2.0 + 3.75), 14.0, 7.0)
 
-	# 5. Связи дорожного графа
-	_link_road(r_abylai_1, [r_abylai_2], [r_abay_1], [])
-	_link_road(r_abylai_2, [], [r_gogol_1], [])
-	_link_road(r_gogol_1, [r_gogol_2], [], [])
-	_link_road(r_gogol_2, [], [r_dostyk_1], [])
-	_link_road(r_dostyk_1, [r_dostyk_2], [], [])
-	_link_road(r_dostyk_2, [dostyk_hill["seg_1"]], [r_satpayev_1], [])
-	_link_road(r_satpayev_1, [r_satpayev_2], [r_nazarbayev_1], [])
-	_link_road(r_satpayev_2, [], [r_abylai_1], [])
-
-	_link_road(r_nazarbayev_1, [r_nazarbayev_2], [r_abay_2], [])
-	_link_road(r_nazarbayev_2, [r_rail_avenue], [r_gogol_2], [])
-	_link_road(r_abay_1, [r_abay_2], [], [r_nazarbayev_2])
-	_link_road(r_abay_2, [], [r_dostyk_2], [])
-
-	# 6. Светофоры
-	var lights := TrafficLightController.new()
-	lights.name = "CityTrafficLights"
-	lights.ns_stop_lines = [
-		r_abylai_2["stop_line"],
-		r_dostyk_1["stop_line"], r_dostyk_2["stop_line"],
-		r_nazarbayev_1["stop_line"], r_nazarbayev_2["stop_line"],
-		dostyk_hill["stop_line"]
+# Все виды транспорта: [перекрёсток, направление к нему, полоса, доля пути, тип]
+func _spawn_traffic(roads: CityRoads) -> void:
+	const T := TrafficVehicleFactory.VehicleType
+	var list := [
+		[3, 2, 1, "right", 0.42, T.DUMP_TRUCK], [3, 2, 1, "right", 0.18, T.TAXI_ALMATY],
+		[4, 2, 1, "right", 0.15, T.SEDAN], [4, 2, 1, "left", 0.30, T.POLICE_102],
+		[4, 3, 2, "right", 0.18, T.ALMATY_BUS], [4, 3, 2, "left", 0.45, T.SUV],
+		[4, 4, 2, "left", 0.25, T.AMBULANCE_103], [3, 4, 3, "right", 0.22, T.GAZEL_VAN],
+		[3, 4, 3, "left", 0.55, T.HATCHBACK], [3, 3, 0, "right", 0.20, T.ALMATY_BUS],
+		[3, 2, 0, "left", 0.35, T.SEDAN], [3, 3, 1, "left", 0.28, T.SEDAN],
+		[2, 4, 2, "left", 0.30, T.TAXI_ALMATY], [2, 3, 2, "right", 0.35, T.HATCHBACK],
+		[1, 3, 3, "right", 0.40, T.SUV], [2, 1, 0, "right", 0.30, T.GAZEL_VAN],
 	]
-	lights.ew_stop_lines = [
-		r_gogol_1["stop_line"], r_gogol_2["stop_line"],
-		r_satpayev_1["stop_line"], r_satpayev_2["stop_line"],
-		r_abay_1["stop_line"], r_abay_2["stop_line"]
-	]
-	lights.ns_crosswalks = [
-		r_abylai_2["crosswalk"],
-		r_dostyk_1["crosswalk"], r_dostyk_2["crosswalk"],
-		r_nazarbayev_1["crosswalk"], r_nazarbayev_2["crosswalk"]
-	]
-	lights.ew_crosswalks = [
-		r_gogol_1["crosswalk"], r_gogol_2["crosswalk"],
-		r_satpayev_1["crosswalk"], r_satpayev_2["crosswalk"],
-		r_abay_1["crosswalk"], r_abay_2["crosswalk"]
-	]
-	lights.ns_signals = [
-		r_abylai_2["signal"],
-		r_dostyk_1["signal"], r_dostyk_2["signal"],
-		r_nazarbayev_1["signal"], r_nazarbayev_2["signal"],
-		dostyk_hill["signal"]
-	]
-	lights.ew_signals = [
-		r_gogol_1["signal"], r_gogol_2["signal"],
-		r_satpayev_1["signal"], r_satpayev_2["signal"],
-		r_abay_1["signal"], r_abay_2["signal"]
-	]
-	add_child(lights)
-
-	# 6b. 3D-регулировщик полиции РК на перекрестке пр. Абылай хана / ул. Гоголя (Раздел 5, п. 10 ПДД РК)
-	if GameSettings.enable_regulator_in_city or GameSettings.current_mode == GameSettings.GameMode.REGULATOR_DRILL:
-		var reg := TrafficRegulator3D.new()
-		reg.name = "AlmatyTrafficRegulator"
-		reg.position = Vector3(-step, 0.0, -step)
-		add_child(reg)
-		if inter_abylai_gogol:
-			inter_abylai_gogol.active_regulator = reg
-		var st_ab2: StopLineTrigger = r_abylai_2["stop_line"]
-		if st_ab2:
-			st_ab2.active_regulator = reg
-
-	# 6c. 3D-порталы фотовидеофиксации «Сергек» на ключевых магистралях Алматы
-	_spawn_sergek_gantry("Сергек • пр. Достык (Bus Lane)", Vector3(step, 0.0, -step * 0.5), 180.0, 60.0, true)
-	_spawn_sergek_gantry("Сергек • пр. Назарбаева (Bus Lane)", Vector3(0.0, 0.0, step * 0.5), 0.0, 60.0, true)
-	_spawn_sergek_gantry("Сергек • ул. Сатпаева (40 км/ч)", Vector3(step * 0.5, 0.0, step), 90.0, 40.0, false)
-
-	# 7. Все 9 видов транспорта на дорогах Алматы (включая Полицию 102, Скорую 103, Автобусы, Такси, Газель, Самосвал, Внедорожник)
-	TrafficVehicleFactory.spawn_traffic_vehicle(r_gogol_1["right"], 0.42, TrafficVehicleFactory.VehicleType.DUMP_TRUCK)
-	TrafficVehicleFactory.spawn_traffic_vehicle(r_gogol_1["right"], 0.18, TrafficVehicleFactory.VehicleType.TAXI_ALMATY)
-	TrafficVehicleFactory.spawn_traffic_vehicle(r_gogol_2["right"], 0.15, TrafficVehicleFactory.VehicleType.SEDAN)
-	TrafficVehicleFactory.spawn_traffic_vehicle(r_gogol_2["left"], 0.30, TrafficVehicleFactory.VehicleType.POLICE_102)
-	TrafficVehicleFactory.spawn_traffic_vehicle(r_dostyk_1["right"], 0.18, TrafficVehicleFactory.VehicleType.ALMATY_BUS)
-	TrafficVehicleFactory.spawn_traffic_vehicle(r_dostyk_1["left"], 0.45, TrafficVehicleFactory.VehicleType.SUV)
-	TrafficVehicleFactory.spawn_traffic_vehicle(r_dostyk_2["left"], 0.25, TrafficVehicleFactory.VehicleType.AMBULANCE_103)
-	TrafficVehicleFactory.spawn_traffic_vehicle(r_satpayev_1["right"], 0.22, TrafficVehicleFactory.VehicleType.GAZEL_VAN)
-	TrafficVehicleFactory.spawn_traffic_vehicle(r_satpayev_1["left"], 0.55, TrafficVehicleFactory.VehicleType.HATCHBACK)
-	TrafficVehicleFactory.spawn_traffic_vehicle(r_nazarbayev_1["right"], 0.20, TrafficVehicleFactory.VehicleType.ALMATY_BUS)
-	TrafficVehicleFactory.spawn_traffic_vehicle(r_nazarbayev_2["left"], 0.35, TrafficVehicleFactory.VehicleType.DUMP_TRUCK)
-	TrafficVehicleFactory.spawn_traffic_vehicle(r_abay_1["left"], 0.28, TrafficVehicleFactory.VehicleType.SEDAN)
-	TrafficVehicleFactory.spawn_traffic_vehicle(dostyk_hill["seg_1"]["oncoming"][0], 0.30, TrafficVehicleFactory.VehicleType.SUV)
-	TrafficVehicleFactory.spawn_traffic_vehicle(r_rail_avenue["right"], 0.12, TrafficVehicleFactory.VehicleType.GAZEL_VAN)
-
-	# Дополнительный плотный поток в режиме «Час пик (Пробки)»
+	if GameSettings.graphics_quality != GameSettings.GraphicsQuality.LOW:
+		list.append_array([
+			[2, 4, 1, "right", 0.35, T.SEDAN], [2, 5, 1, "left", 0.30, T.SUV], [3, 3, 3, "right", 0.40, T.HATCHBACK],
+			[4, 2, 0, "left", 0.30, T.TAXI_ALMATY], [1, 2, 3, "left", 0.50, T.SEDAN], [1, 4, 2, "left", 0.35, T.HATCHBACK],
+		])
 	if GameSettings.traffic_density == GameSettings.TrafficDensity.RUSH_HOUR:
-		TrafficVehicleFactory.spawn_traffic_vehicle(r_abylai_2["right"], 0.35, TrafficVehicleFactory.VehicleType.TAXI_ALMATY)
-		TrafficVehicleFactory.spawn_traffic_vehicle(r_abylai_2["left"], 0.60, TrafficVehicleFactory.VehicleType.SEDAN)
-		TrafficVehicleFactory.spawn_traffic_vehicle(r_gogol_1["left"], 0.55, TrafficVehicleFactory.VehicleType.HATCHBACK)
-		TrafficVehicleFactory.spawn_traffic_vehicle(r_dostyk_1["left"], 0.78, TrafficVehicleFactory.VehicleType.GAZEL_VAN)
-		TrafficVehicleFactory.spawn_traffic_vehicle(r_dostyk_2["right"], 0.65, TrafficVehicleFactory.VehicleType.ALMATY_BUS)
-		TrafficVehicleFactory.spawn_traffic_vehicle(r_satpayev_2["left"], 0.40, TrafficVehicleFactory.VehicleType.SUV)
-		TrafficVehicleFactory.spawn_traffic_vehicle(r_abay_2["right"], 0.45, TrafficVehicleFactory.VehicleType.TAXI_ALMATY)
-		TrafficVehicleFactory.spawn_traffic_vehicle(r_abay_2["left"], 0.75, TrafficVehicleFactory.VehicleType.SEDAN)
-		TrafficVehicleFactory.spawn_traffic_vehicle(r_nazarbayev_1["left"], 0.52, TrafficVehicleFactory.VehicleType.HATCHBACK)
+		list.append_array([
+			[2, 2, 0, "right", 0.35, T.TAXI_ALMATY], [2, 2, 0, "left", 0.60, T.SEDAN], [3, 2, 1, "left", 0.55, T.HATCHBACK],
+			[4, 3, 2, "left", 0.78, T.GAZEL_VAN], [4, 4, 2, "right", 0.65, T.ALMATY_BUS], [2, 4, 3, "left", 0.40, T.SUV],
+			[4, 3, 1, "right", 0.45, T.TAXI_ALMATY], [4, 3, 1, "left", 0.75, T.SEDAN], [3, 3, 0, "left", 0.52, T.HATCHBACK],
+		])
+	for q in list:
+		var half := roads.half_at(Vector2i(q[0], q[1]), q[2])
+		TrafficVehicleFactory.spawn_traffic_vehicle(half[q[3]], q[4], q[5])
 
-	# 8. Живой город из базы 42 типажей НПС (дети у школы, слепой с белой тростью, собаки, пожилые, курьеры на СИМ, службы)
-	_spawn_diverse_almaty_npcs(step, r_abylai_1, r_abylai_2, r_gogol_1, r_gogol_2, r_dostyk_1, r_dostyk_2, r_satpayev_1, r_abay_1)
-
-func _spawn_diverse_almaty_npcs(step: float, r_ab1, r_ab2, r_go1, r_go2, r_do1, r_do2, r_sa1, r_ay1) -> void:
+func _spawn_diverse_almaty_npcs(step: float, roads: CityRoads) -> void:
 	# НПС на пешеходных переходах («зебрах») — включая детей у школы и слепого пешехода!
-	PedestrianFactory.spawn_by_id(self, Vector3(-step - 8.5, 0.08, 9.5), Vector3(-step + 8.5, 0.08, 9.5), 0, r_ab1["crosswalk"])      # Первоклассник с ранцем
-	PedestrianFactory.spawn_by_id(self, Vector3(-step - 8.5, 0.08, -step + 10.0), Vector3(-step + 8.5, 0.08, -step + 10.0), 20, r_ab2["crosswalk"]) # Незрячий с белой тростью (п.14.5!)
-	PedestrianFactory.spawn_by_id(self, Vector3(-10.0, 0.08, -step - 8.5), Vector3(-10.0, 0.08, -step + 8.5), 7, r_go1["crosswalk"])   # Взрослый с ребенком у школы
-	PedestrianFactory.spawn_by_id(self, Vector3(step - 10.0, 0.08, -step - 8.5), Vector3(step - 10.0, 0.08, -step + 8.5), 36, r_go2["crosswalk"]) # Курьер на электросамокате
-	PedestrianFactory.spawn_by_id(self, Vector3(step - 8.5, 0.08, -10.0), Vector3(step + 8.5, 0.08, -10.0), 23, r_do1["crosswalk"])    # Родитель с коляской
-	PedestrianFactory.spawn_by_id(self, Vector3(step - 8.5, 0.08, step - 10.0), Vector3(step + 8.5, 0.08, step - 10.0), 16, r_do2["crosswalk"])  # Инвалидная коляска
-	PedestrianFactory.spawn_by_id(self, Vector3(10.0, 0.08, step - 8.5), Vector3(10.0, 0.08, step + 8.5), 8, r_sa1["crosswalk"])       # Прохожий с овчаркой
-	PedestrianFactory.spawn_by_id(self, Vector3(-10.0, 0.08, -8.5), Vector3(-10.0, 0.08, 8.5), 14, r_ay1["crosswalk"])                 # Дедушка с тростью
+	PedestrianFactory.spawn_by_id(self, Vector3(-step - 8.5, 0.08, 9.5), Vector3(-step + 8.5, 0.08, 9.5), 0, roads.half_at(Vector2i(2, 3), 0)["crosswalk"])      # Первоклассник с ранцем
+	PedestrianFactory.spawn_by_id(self, Vector3(-step - 8.5, 0.08, -step + 10.0), Vector3(-step + 8.5, 0.08, -step + 10.0), 20, roads.half_at(Vector2i(2, 2), 0)["crosswalk"]) # Незрячий с белой тростью (п.14.5!)
+	PedestrianFactory.spawn_by_id(self, Vector3(-10.0, 0.08, -step - 8.5), Vector3(-10.0, 0.08, -step + 8.5), 7, roads.half_at(Vector2i(3, 2), 1)["crosswalk"])   # Взрослый с ребенком у школы
+	PedestrianFactory.spawn_by_id(self, Vector3(step - 10.0, 0.08, -step - 8.5), Vector3(step - 10.0, 0.08, -step + 8.5), 36, roads.half_at(Vector2i(4, 2), 1)["crosswalk"]) # Курьер на электросамокате
+	PedestrianFactory.spawn_by_id(self, Vector3(step - 8.5, 0.08, -10.0), Vector3(step + 8.5, 0.08, -10.0), 23, roads.half_at(Vector2i(4, 3), 2)["crosswalk"])    # Родитель с коляской
+	PedestrianFactory.spawn_by_id(self, Vector3(step - 8.5, 0.08, step - 10.0), Vector3(step + 8.5, 0.08, step - 10.0), 16, roads.half_at(Vector2i(4, 4), 2)["crosswalk"])  # Инвалидная коляска
+	PedestrianFactory.spawn_by_id(self, Vector3(10.0, 0.08, step - 8.5), Vector3(10.0, 0.08, step + 8.5), 8, roads.half_at(Vector2i(3, 4), 3)["crosswalk"])       # Прохожий с овчаркой
+	PedestrianFactory.spawn_by_id(self, Vector3(-10.0, 0.08, -8.5), Vector3(-10.0, 0.08, 8.5), 14, roads.half_at(Vector2i(3, 3), 1)["crosswalk"])                 # Дедушка с тростью
 
 	# Прогулочные маршруты по тротуарам Алматы (случайная ротация из всех 42 типажей при каждом запуске!)
 	var sidewalk_routes := [
@@ -382,24 +354,6 @@ func _spawn_diverse_almaty_npcs(step: float, r_ab1, r_ab2, r_go1, r_go2, r_do1, 
 		# Берем фиксированный тематический типаж или случайный из 42 видов
 		var arch_id: int = r[2] if (i < 10) else randi_range(0, NpcArchetypeDB.get_count() - 1)
 		PedestrianFactory.spawn_by_id(self, r[0], r[1], arch_id)
-
-func _link_road(from_r: Dictionary, straight_list: Array, right_list: Array, left_list: Array) -> void:
-	var f_right: LanePath = from_r["right"]
-	var f_left: LanePath = from_r["left"]
-
-	var right_targets: Array[LanePath] = []
-	for s in straight_list:
-		right_targets.append(s["right"])
-	for r in right_list:
-		right_targets.append(r["right"])
-	f_right.next_lanes = right_targets
-
-	var left_targets: Array[LanePath] = []
-	for s in straight_list:
-		left_targets.append(s["left"])
-	for l in left_list:
-		left_targets.append(l["left"])
-	f_left.next_lanes = left_targets
 
 func _spawn_sergek_gantry(title: String, pos: Vector3, yaw_deg: float, limit_kmh: float, bus_lane_watch: bool) -> void:
 	var g := SergekCameraGantry.new()

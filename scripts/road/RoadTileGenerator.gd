@@ -3,6 +3,10 @@ extends Node3D
 
 const LANE_WIDTH := 3.75
 
+# v8.11: улица двусторонняя. Каждое направление — своя половина (узел, повёрнутый на 180° для встречного):
+# полосы, стоп-линия, светофор, «зебра», стрелы и знаки. Раньше ехать можно было только в одну сторону.
+# opts: back_control — чем регулируется дальний конец встречного направления; turns / back_turns — [правая, левая]
+# полоса: разрешённые направления; back_crosswalk — «зебра» на встречном конце.
 static func build_straight_road(
 	parent: Node3D,
 	tile_name: String,
@@ -14,7 +18,8 @@ static func build_straight_road(
 	speed_limit: float = 60.0,
 	stop_control: StopLineTrigger.ControlType = StopLineTrigger.ControlType.TRAFFIC_LIGHT,
 	has_crosswalk: bool = true,
-	has_parallel_parking_bay: bool = false
+	has_parallel_parking_bay: bool = false,
+	opts: Dictionary = {}
 ) -> Dictionary:
 	var root := Node3D.new()
 	root.name = tile_name
@@ -29,103 +34,85 @@ static func build_straight_road(
 
 	# Двойная сплошная 1.3 — в Казахстане постоянная разметка белая (жёлтая — только временная)
 	# v8.10: у перекрёстка разметка обрывается у стоп-линии, а не идёт поперёк «зебры»
-	var mark_len := length - 4.5
-	_create_marking_line(root, Vector3(-0.18, 0.015, 2.25), 0.12, mark_len, Color(0.96, 0.96, 0.94))
-	_create_marking_line(root, Vector3(0.18, 0.015, 2.25), 0.12, mark_len, Color(0.96, 0.96, 0.94))
+	var mark_len := length - 9.0
+	_create_marking_line(root, Vector3(-0.18, 0.015, 0.0), 0.12, mark_len, Color(0.96, 0.96, 0.94))
+	_create_marking_line(root, Vector3(0.18, 0.015, 0.0), 0.12, mark_len, Color(0.96, 0.96, 0.94))
 	# Сплошная по краю проезжей части (1.2)
 	_create_marking_line(root, Vector3(total_width * 0.5 - 0.25, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
 	_create_marking_line(root, Vector3(-total_width * 0.5 + 0.25, 0.015, 0.0), 0.12, length, Color(0.96, 0.96, 0.94))
 	_create_roadside_trees(root, total_width, length, has_bus_lane, has_parallel_parking_bay)
-
 	_create_dashed_line(root, LANE_WIDTH, length, Color.WHITE)
 	_create_dashed_line(root, -LANE_WIDTH, length, Color.WHITE)
-
-	var right_lane := _create_lane(
-		root,
-		tile_name + "_right",
-		street_title,
-		Vector3(LANE_WIDTH * 1.5, 0.05, length * 0.5),
-		Vector3(LANE_WIDTH * 1.5, 0.05, -length * 0.5),
-		LanePath.LaneType.BUS_LANE if has_bus_lane else LanePath.LaneType.REGULAR,
-		LanePath.TurnDirection.STRAIGHT | LanePath.TurnDirection.RIGHT,
-		speed_limit,
-		true
-	)
-	if has_bus_lane:
-		_create_marking_line(root, Vector3(LANE_WIDTH, 0.018, 2.25), 0.25, mark_len, Color(1.0, 0.65, 0.0))
-		RoadSignFactory.spawn_sign(root, Vector3(total_width * 0.5 + 1.0, 0.0, length * 0.35), RoadSignFactory.SignType.BUS_LANE_5_9, true)
-		AlmatyArchitectureFactory.spawn_bus_stop(root, Vector3(total_width * 0.5 + 1.8, 0.05, 8.0))
-
-	if speed_limit <= 40.0:
-		RoadSignFactory.spawn_sign(root, Vector3(total_width * 0.5 + 1.0, 0.0, length * 0.28), RoadSignFactory.SignType.SPEED_40)
 
 	if has_parallel_parking_bay:
 		_build_recessed_parallel_parking(root, total_width * 0.5, 0.0)
 
-	var left_lane := _create_lane(
-		root,
-		tile_name + "_left",
-		street_title,
-		Vector3(LANE_WIDTH * 0.5, 0.05, length * 0.5),
-		Vector3(LANE_WIDTH * 0.5, 0.05, -length * 0.5),
-		LanePath.LaneType.REGULAR,
-		LanePath.TurnDirection.STRAIGHT | LanePath.TurnDirection.LEFT | LanePath.TurnDirection.U_TURN,
-		speed_limit,
-		false
-	)
+	var main := _build_direction(root, tile_name, street_title, length, has_bus_lane, speed_limit, stop_control,
+		has_crosswalk, has_parallel_parking_bay, opts.get("turns", DEFAULT_TURNS))
+	var back_half := Node3D.new()
+	back_half.name = "Back"
+	back_half.rotation_degrees.y = 180.0
+	root.add_child(back_half)
+	var back := _build_direction(back_half, tile_name + "_back", street_title, length, has_bus_lane, speed_limit,
+		opts.get("back_control", stop_control), opts.get("back_crosswalk", has_crosswalk), false, opts.get("back_turns", DEFAULT_TURNS))
 
-	var oncoming_1 := _create_lane(
-		root,
-		tile_name + "_oncoming_1",
-		street_title,
-		Vector3(-LANE_WIDTH * 0.5, 0.05, -length * 0.5),
-		Vector3(-LANE_WIDTH * 0.5, 0.05, length * 0.5),
-		LanePath.LaneType.ONCOMING,
-		LanePath.TurnDirection.STRAIGHT,
-		speed_limit,
-		false
-	)
-	var oncoming_2 := _create_lane(
-		root,
-		tile_name + "_oncoming_2",
-		street_title,
-		Vector3(-LANE_WIDTH * 1.5, 0.05, -length * 0.5),
-		Vector3(-LANE_WIDTH * 1.5, 0.05, length * 0.5),
-		LanePath.LaneType.ONCOMING,
-		LanePath.TurnDirection.STRAIGHT,
-		speed_limit,
-		false
-	)
+	StreetDetailFactory.dress_street(root, total_width, length, has_parallel_parking_bay)
 
+	main["root"] = root
+	main["back"] = back
+	back["root"] = back_half
+	back["back"] = main
+	main["oncoming"] = [back["left"], back["right"]]
+	return main
+
+const DEFAULT_TURNS := [
+	LanePath.TurnDirection.STRAIGHT | LanePath.TurnDirection.RIGHT,
+	LanePath.TurnDirection.STRAIGHT | LanePath.TurnDirection.LEFT | LanePath.TurnDirection.U_TURN
+]
+
+# Половина улицы: движение от локального +Z к −Z, правая сторона — +X
+static func _build_direction(half: Node3D, tile_name: String, street_title: String, length: float, has_bus_lane: bool,
+		speed_limit: float, stop_control: StopLineTrigger.ControlType, has_crosswalk: bool, has_parking: bool, turns: Array) -> Dictionary:
+	var total_width := LANE_WIDTH * 4.0
+	var right_lane := _create_lane(half, tile_name + "_right", street_title,
+		Vector3(LANE_WIDTH * 1.5, 0.05, length * 0.5), Vector3(LANE_WIDTH * 1.5, 0.05, -length * 0.5),
+		LanePath.LaneType.BUS_LANE if has_bus_lane else LanePath.LaneType.REGULAR, turns[0], speed_limit, true)
+	var left_lane := _create_lane(half, tile_name + "_left", street_title,
+		Vector3(LANE_WIDTH * 0.5, 0.05, length * 0.5), Vector3(LANE_WIDTH * 0.5, 0.05, -length * 0.5),
+		LanePath.LaneType.REGULAR, turns[1], speed_limit, false)
 	right_lane.parallel_lanes = [left_lane]
 	left_lane.parallel_lanes = [right_lane]
 
-	var stop_z := -length * 0.5 + 4.5
-	var stop_trigger := _create_stop_line(root, Vector3(LANE_WIDTH, 0.5, stop_z), LANE_WIDTH * 2.0, stop_control)
+	if has_bus_lane:
+		_create_marking_line(half, Vector3(LANE_WIDTH, 0.018, 0.0), 0.25, length - 9.0, Color(1.0, 0.65, 0.0))
+		RoadSignFactory.spawn_sign(half, Vector3(total_width * 0.5 + 1.0, 0.0, length * 0.35), RoadSignFactory.SignType.BUS_LANE_5_9, true)
+		AlmatyArchitectureFactory.spawn_bus_stop(half, Vector3(total_width * 0.5 + 1.8, 0.05, 8.0))
+	if speed_limit <= 40.0:
+		RoadSignFactory.spawn_sign(half, Vector3(total_width * 0.5 + 1.0, 0.0, length * 0.28), RoadSignFactory.SignType.SPEED_40)
+	elif speed_limit >= 80.0:
+		RoadSignFactory.spawn_sign(half, Vector3(total_width * 0.5 + 1.0, 0.0, length * 0.28), RoadSignFactory.SignType.SPEED_80)
 
+	var stop_z := -length * 0.5 + 4.5
+	var stop_trigger: StopLineTrigger = null
 	var signal_node: TrafficSignal3D = null
-	if stop_control == StopLineTrigger.ControlType.TRAFFIC_LIGHT:
-		# дублёр — за перекрёстком: 4,5 м до края улицы + 15 м перекрёсток + 1,4 м
-		signal_node = TrafficSignal3D.create(root, Vector3(total_width * 0.5 + 1.3, 0.0, stop_z), 0.0, -20.9, total_width if has_crosswalk else 0.0)
-	else:
-		RoadSignFactory.spawn_sign(root, Vector3(total_width * 0.5 + 0.9, 0.0, stop_z), RoadSignFactory.SignType.STOP_2_5)
+	match stop_control:
+		StopLineTrigger.ControlType.TRAFFIC_LIGHT:
+			stop_trigger = _create_stop_line(half, Vector3(LANE_WIDTH, 0.5, stop_z), LANE_WIDTH * 2.0, stop_control)
+			# дублёр — за перекрёстком: 4,5 м до края улицы + 15 м перекрёсток + 1,4 м
+			signal_node = TrafficSignal3D.create(half, Vector3(total_width * 0.5 + 1.3, 0.0, stop_z), 0.0, -20.9, total_width if has_crosswalk else 0.0)
+		StopLineTrigger.ControlType.STOP_SIGN:
+			stop_trigger = _create_stop_line(half, Vector3(LANE_WIDTH, 0.5, stop_z), LANE_WIDTH * 2.0, stop_control)
+			RoadSignFactory.spawn_sign(half, Vector3(total_width * 0.5 + 0.9, 0.0, stop_z), RoadSignFactory.SignType.STOP_2_5)
+		StopLineTrigger.ControlType.MAIN_ROAD:
+			RoadSignFactory.spawn_sign(half, Vector3(total_width * 0.5 + 0.9, 0.0, stop_z), RoadSignFactory.SignType.MAIN_ROAD_2_1)
 
 	var cw_trigger: CrosswalkTrigger = null
 	if has_crosswalk:
-		cw_trigger = _create_crosswalk(root, Vector3(0.0, 0.018, -length * 0.5 + 2.0), total_width, stop_control == StopLineTrigger.ControlType.TRAFFIC_LIGHT)
-		RoadSignFactory.spawn_sign(root, Vector3(total_width * 0.5 + 0.95, 0.0, -length * 0.5 + 2.0), RoadSignFactory.SignType.CROSSWALK_5_19)
+		cw_trigger = _create_crosswalk(half, Vector3(0.0, 0.018, -length * 0.5 + 2.0), total_width, stop_control == StopLineTrigger.ControlType.TRAFFIC_LIGHT)
+		RoadSignFactory.spawn_sign(half, Vector3(total_width * 0.5 + 0.95, 0.0, -length * 0.5 + 2.0), RoadSignFactory.SignType.CROSSWALK_5_19)
 
-	StreetDetailFactory.dress_street(root, total_width, length, has_bus_lane, has_crosswalk, has_parallel_parking_bay)
-
-	return {
-		"root": root,
-		"right": right_lane,
-		"left": left_lane,
-		"oncoming": [oncoming_1, oncoming_2],
-		"stop_line": stop_trigger,
-		"crosswalk": cw_trigger,
-		"signal": signal_node
-	}
+	StreetDetailFactory.dress_direction(half, total_width, length, has_bus_lane, has_crosswalk, turns, stop_control != StopLineTrigger.ControlType.NONE)
+	return {"right": right_lane, "left": left_lane, "stop_line": stop_trigger, "crosswalk": cw_trigger, "signal": signal_node}
 
 # Строит парковочный карман вдоль правой обочины между двумя припаркованными автомобилями
 static func _build_recessed_parallel_parking(parent: Node3D, road_half_w: float, center_z: float) -> void:
@@ -327,14 +314,15 @@ static func _create_roadside_trees(parent: Node3D, road_width: float, length: fl
 	for side in [-1.0, 1.0]:
 		var z := -half + 14.0
 		var i := 0
-		while z < half - 9.0:
+		while z < half - 11.0:
 			var skip := false
 			for lamp_z in [-24.0, 0.0, 24.0]:
 				if absf(z - lamp_z) < 2.5: skip = true
-			if side > 0.0:
-				if has_bus_stop and absf(z - 8.0) < 5.0: skip = true
-				if has_parking and absf(z) < 13.0: skip = true
-				if absf(z - length * 0.28) < 2.5 or absf(z - length * 0.35) < 2.5: skip = true
+			if side > 0.0 and has_parking and absf(z) < 13.0: skip = true
+			# остановка и знаки стоят справа по ходу движения на каждой стороне
+			var along: float = z * side
+			if has_bus_stop and absf(along - 8.0) < 5.0: skip = true
+			if absf(along - length * 0.28) < 2.5 or absf(along - length * 0.35) < 2.5: skip = true
 			if not skip:
 				AlmatyArchitectureFactory._spawn_tree(parent, Vector3(side * (road_width * 0.5 + 2.0), 0.1, z), 0 if i % 3 != 2 else 1)
 			z += 9.5

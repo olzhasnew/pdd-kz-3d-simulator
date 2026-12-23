@@ -62,6 +62,11 @@ func _check_sources() -> void:
 	for q in TheoryQuizDB.get_all_questions():
 		for key in [q["article"], q["question"], q["explanation"]] + q["options"]:
 			_check_key(key, "TheoryQuizDB")
+	for name in CityMap.NS_NAMES + CityMap.EW_NAMES:
+		_check_key(name, "CityMap")
+	for s in CityMap.sights():
+		_check_key(s["title"], "CityMap.sights")
+		_check_key(s["fact"], "CityMap.sights")
 	for label in root.get_node("ProgressManager").PROTOCOL_LABELS:
 		_check_key(label, "ProgressManager.PROTOCOL_LABELS")
 
