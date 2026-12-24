@@ -599,6 +599,7 @@ const MAP := {
 	"КПП: МКПП": "Gearbox: manual",
 	"ПДД РК 3D": "PDD KZ 3D",
 	"Тренажёр вождения • Алматы": "Driving simulator • Almaty",
+	"Загружаем Алматы…": "Loading Almaty…",
 	"▶ Начать выбранный режим": "▶ Start the selected mode",
 	"3D-модель электромобиля: «Car Concept», Eric Chadwick / Darmstadt Graphics Group, Khronos glTF Sample Assets, CC BY 4.0": "Electric car 3D model: “Car Concept”, Eric Chadwick / Darmstadt Graphics Group, Khronos glTF Sample Assets, CC BY 4.0",
 	"Поездить по Алматы": "Drive around Almaty",

@@ -53,10 +53,8 @@ static func _tactile(root: Node3D, road_w: float, z: float) -> void:
 
 static func _decal(root: Node3D, pos: Vector3, size: Vector2, m: Material) -> void:
 	var mi := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = size
-	pm.material = m
-	mi.mesh = pm
+	mi.mesh = SharedMeshes.plane(size)
+	mi.set_surface_override_material(0, m)
 	mi.position = pos
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)

@@ -1012,26 +1012,15 @@ static func _spruce_tier(parent: Node3D, y: float, r: float, h: float, m: Materi
 
 static func _cyl8(parent: Node3D, pos: Vector3, r_top: float, r_bot: float, h: float, m: Material) -> void:
 	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = r_top
-	cm.bottom_radius = r_bot
-	cm.height = h
-	cm.radial_segments = 8
-	cm.rings = 1
-	cm.material = m
-	mi.mesh = cm
+	mi.mesh = SharedMeshes.cylinder(r_top, r_bot, h, 8)
+	mi.set_surface_override_material(0, m)
 	mi.position = pos
 	parent.add_child(mi)
 
 static func _sphere(parent: Node3D, pos: Vector3, radii: Vector3, m: Material) -> void:
 	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 1.0
-	sm.height = 2.0
-	sm.radial_segments = 12
-	sm.rings = 6
-	sm.material = m
-	mi.mesh = sm
+	mi.mesh = SharedMeshes.sphere(1.0, 12, 6)
+	mi.set_surface_override_material(0, m)
 	mi.position = pos
 	mi.scale = radii
 	parent.add_child(mi)
@@ -1068,10 +1057,8 @@ static func _mat(c: Color, rough: float = 0.8, metal: float = 0.0) -> StandardMa
 
 static func _box(parent: Node3D, pos: Vector3, sz: Vector3, m: Material) -> void:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sz
-	bm.material = m
-	mi.mesh = bm
+	mi.mesh = SharedMeshes.box(sz)
+	mi.set_surface_override_material(0, m)
 	mi.position = pos
 	parent.add_child(mi)
 	# v8.1.3: здания и крупные объекты твёрдые — сквозь них больше нельзя проехать
@@ -1097,13 +1084,7 @@ static func _add_box_collision(parent: Node3D, local_xf: Transform3D, sz: Vector
 
 static func _cyl(parent: Node3D, pos: Vector3, r_top: float, r_bot: float, h: float, m: Material) -> void:
 	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = r_top
-	cm.bottom_radius = r_bot
-	cm.height = h
-	cm.radial_segments = 24
-	cm.rings = 1
-	cm.material = m
-	mi.mesh = cm
+	mi.mesh = SharedMeshes.cylinder(r_top, r_bot, h, 24)
+	mi.set_surface_override_material(0, m)
 	mi.position = pos
 	parent.add_child(mi)

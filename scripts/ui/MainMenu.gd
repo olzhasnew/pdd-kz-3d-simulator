@@ -423,4 +423,4 @@ func _on_start_pressed() -> void:
 	if not Subscription.can_play(GameSettings.current_mode):
 		PaywallDialog.open(self, GameSettings.current_mode, _on_start_pressed)
 		return
-	get_tree().change_scene_to_file("res://scenes/MainCity.tscn")
+	LoadingScreen.go_to_city(get_tree())

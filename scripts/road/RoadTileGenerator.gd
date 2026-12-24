@@ -452,14 +452,12 @@ static func _create_asphalt_and_collision(parent: Node3D, width: float, length: 
 
 static func _create_marking_line(parent: Node3D, pos: Vector3, width: float, length: float, color: Color) -> void:
 	var mesh_inst := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(width, 0.02, length)
 	var mat: StandardMaterial3D = VisualMaterials.road_paint(color) if color.a > 0.99 else StandardMaterial3D.new()
 	if color.a <= 0.99:
 		mat.albedo_color = color
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mesh.material = mat
-	mesh_inst.mesh = mesh
+	mesh_inst.mesh = SharedMeshes.box(Vector3(width, 0.02, length))
+	mesh_inst.set_surface_override_material(0, mat)
 	mesh_inst.position = pos
 	parent.add_child(mesh_inst)
 

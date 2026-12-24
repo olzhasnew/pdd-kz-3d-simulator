@@ -135,6 +135,9 @@ static func paving(winter: bool) -> StandardMaterial3D:
 
 # Листва: пятна света и тени на кроне
 static func foliage(c: Color) -> StandardMaterial3D:
+	var key := "foliage_%s" % c.to_html()
+	if _cache.has(key):
+		return _cache[key]
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(minf(c.r * 1.25, 1.0), minf(c.g * 1.25, 1.0), minf(c.b * 1.25, 1.0))
 	m.albedo_texture = _noise_tex(61, 0.055, Color(0.45, 0.50, 0.42), Color(1, 1, 0.92), false, 3)
@@ -142,6 +145,7 @@ static func foliage(c: Color) -> StandardMaterial3D:
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3(0.42, 0.42, 0.42)
+	_cache[key] = m
 	return m
 
 # Веточка с листьями на прозрачном фоне — из таких карточек собраны кроны

@@ -151,4 +151,4 @@ func _on_launch_route() -> void:
 	_on_save_route()
 	GameSettings.current_mode = GameSettings.GameMode.CITY_EXAM
 	GameSettings.active_route_id = _editing_route_id
-	get_tree().change_scene_to_file("res://scenes/MainCity.tscn")
+	LoadingScreen.go_to_city(get_tree())

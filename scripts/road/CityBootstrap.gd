@@ -5,20 +5,61 @@ extends Node3D
 @export var instructor: DrivingInstructor
 @export var tutorial_director: TutorialDirector
 
+signal city_ready
+var is_ready := false
+
 func _ready() -> void:
+	if LoadingScreen.current:
+		# Пока город не готов, машины, физика и таймеры стоят, а 3D не рисуется
+		get_tree().paused = true
+		get_viewport().disable_3d = true
+		LoadingScreen.current.begin_frame()
+	await _build_city()
+	if LoadingScreen.current:
+		get_viewport().disable_3d = false
+		# Первые кадры видеочип готовит шейдеры: держим экран загрузки, пока картинка не появится
+		for i in range(3):
+			await get_tree().process_frame
+		get_tree().paused = false
+		LoadingScreen.current.close()
+	is_ready = true
+	city_ready.emit()
+
+# Игрок вышел, не дождавшись загрузки
+func _exit_tree() -> void:
+	if not is_ready:
+		get_tree().paused = false
+		get_viewport().disable_3d = false
+
+## Часть города готова: сливаем её детали и, если пора, отдаём кадр экрану загрузки.
+## Без экрана загрузки (тесты, запуск сцены из редактора) город строится сразу целиком.
+func built(progress: float) -> void:
+	StaticMeshMerger.merge_city(self)
+	var screen := LoadingScreen.current
+	if screen == null:
+		return
+	screen.set_progress(progress)
+	if screen.frame_is_over():
+		await get_tree().process_frame
+		if not is_inside_tree():
+			await tree_entered # игрок вышел: недостроенный город сейчас удалят вместе с этим ожиданием
+		if is_instance_valid(screen):
+			screen.begin_frame()
+
+func _build_city() -> void:
 	var env_node := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	var sun_node := get_node_or_null("DirectionalLight3D") as DirectionalLight3D
 	TimeOfDayManager.apply_environment(env_node, sun_node)
 	AtmosphereFactory.add_clouds(self)
 	_spawn_weather_particles()
 
-	_build_almaty_city_network()
+	await _build_almaty_city_network()
 	AlmatyArchitectureFactory.build_alatau_mountains_backdrop(self)
 	LandmarkFactory.koktobe_cable_car(self)
 	AutodromeBuilder.build_autodrome(self, Vector3(210.0, 0.0, 0.0))
 	# v8.7: тысячи мелких деталей → несколько сеток на квартал (быстро на телефонах)
-	var merged := StaticMeshMerger.merge_city(self)
-	print_verbose("StaticMeshMerger: ", merged)
+	await built(1.0)
+	StaticMeshMerger.finish()
 
 	if GameSettings.current_mode == GameSettings.GameMode.FREE_DRIVE:
 		var sights := SightsTracker.new()
@@ -140,20 +181,23 @@ func _build_almaty_city_network() -> void:
 	# 1. Перекрёстки и улицы
 	var roads := CityRoads.new(self, instructor)
 	roads.build_junctions()
-	roads.build_streets()
+	await built(0.05)
+	await roads.build_streets()
 
 	# 2. Кварталы и достопримечательности
-	_build_blocks()
+	await _build_blocks()
 
 	# 3. Подъём по пр. Достык к Медеу
 	var hill := DostykHillBuilder.build_dostyk_hill_route(self, Vector3(step, 0.0, step + 7.5), instructor, roads.turns_at(foot, 0))
 	roads.leaving[[foot, 2]] = hill["seg_1"]
 	roads.register(hill["down"], foot, 0)
+	await built(0.86)
 
 	# 4. Северный выезд пр. Назарбаева через железную дорогу (раздел 15 ПДД РК)
 	var rail_avenue := _build_rail_avenue(roads.turns_at(north, 2))
 	roads.leaving[[north, 0]] = rail_avenue
 	roads.register(rail_avenue["back"], north, 2)
+	await built(0.88)
 
 	# 5. Дорожный граф и светофоры
 	roads.link_all()
@@ -197,7 +241,7 @@ func _build_almaty_city_network() -> void:
 				life.add_crosswalk(half["mid_crosswalk"])
 			var node: Node3D = half["root"]
 			life.add_sidewalk(node.to_global(Vector3(11.5, 0.10, 24.0)), node.to_global(Vector3(11.5, 0.10, -24.0)))
-	_spawn_traffic(roads)
+	await _spawn_traffic(roads)
 	_spawn_diverse_almaty_npcs(step, roads)
 
 	# 9. Проверки ПДД на всех улицах
@@ -232,12 +276,14 @@ func _build_blocks() -> void:
 		[-237.5, 142.5, "esentai", 0.0], [-142.5, 142.5, "nurly_tau", 0.0],
 		[-47.5, 142.5, "republic", 180.0], [47.5, 142.5, "museum", -90.0],
 	]
-	for q in blocks:
+	for i in range(blocks.size()):
+		var q: Array = blocks[i]
 		var at := Vector3(q[0], 0.0, q[1])
 		if q[2] is String:
 			HistoricLandmarks.block(self, q[2], at, 76.0, 76.0, q[3])
 		else:
 			AlmatyArchitectureFactory.build_almaty_block(self, at, 76.0, 76.0, q[2], q[3])
+		await built(0.5 + 0.2 * float(i + 1) / blocks.size())
 	# вокзал в начале пр. Абылай хана, здания за пр. Достык и за ул. Байтурсынова
 	HistoricLandmarks.block(self, "station", Vector3(-95.0, 0.0, -320.0), 84.0, 44.0, 0.0)
 	HistoricLandmarks.block(self, "mosque", Vector3(131.0, 0.0, -237.5), 76.0, 52.0, -90.0)
@@ -245,6 +291,7 @@ func _build_blocks() -> void:
 	HistoricLandmarks.block(self, "palace", Vector3(131.0, 0.0, -37.0), 92.0, 52.0, -90.0)
 	HistoricLandmarks.block(self, "auezov", Vector3(-321.0, 0.0, -47.5), 76.0, 52.0, 90.0)
 	HistoricLandmarks.block(self, "circus", Vector3(-321.0, 0.0, 47.5), 76.0, 52.0, 90.0)
+	await built(0.72)
 	# у остальных крайних улиц — ряды домов: [x, z, длина, глубина, поворот]
 	var rows := [
 		[-237.5, -316.0, 76.0, 40.0, 0.0], [-164.0, -316.0, 50.0, 40.0, 0.0], [-32.0, -316.0, 40.0, 40.0, 0.0],
@@ -258,6 +305,7 @@ func _build_blocks() -> void:
 	for i in range(rows.size()):
 		var r: Array = rows[i]
 		CityDetailFactory.build_street_row(self, Vector3(r[0], 0.0, r[1]), r[2], r[3], r[4], 11 + i)
+		await built(0.72 + 0.12 * float(i + 1) / rows.size())
 	AlmatyArchitectureFactory.build_distant_skyline(self, Vector3(-49.0, 0.0, -78.0), 410.0)
 	# Ограда по краю карты и тупик за переездом — дальше ехать некуда, а не «обрыв»
 	CityDetailFactory.perimeter_fence(self, CityMap.MAP_MIN, CityMap.MAP_MAX)
@@ -330,9 +378,11 @@ func _spawn_traffic(roads: CityRoads) -> void:
 			[4, 3, 2, "left", 0.78, T.GAZEL_VAN], [4, 4, 2, "right", 0.65, T.ALMATY_BUS], [2, 4, 3, "left", 0.40, T.SUV],
 			[4, 3, 1, "right", 0.45, T.TAXI_ALMATY], [4, 3, 1, "left", 0.75, T.SEDAN], [3, 3, 0, "left", 0.52, T.HATCHBACK],
 		])
-	for q in list:
+	for i in range(list.size()):
+		var q: Array = list[i]
 		var half := roads.half_at(Vector2i(q[0], q[1]), q[2])
 		TrafficVehicleFactory.spawn_traffic_vehicle(half[q[3]], q[4], q[5])
+		await built(0.88 + 0.08 * float(i + 1) / list.size())
 
 func _spawn_diverse_almaty_npcs(step: float, roads: CityRoads) -> void:
 	# НПС на пешеходных переходах («зебрах») — включая детей у школы и слепого пешехода!
