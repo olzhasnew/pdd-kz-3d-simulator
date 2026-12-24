@@ -5,13 +5,14 @@ extends SceneTree
 #     --resolution 1920x1080 --script res://tests/store_screenshots.gd
 # Output folder can be overridden with the STORE_SHOTS_DIR environment variable.
 # STORE_SHOTS_LANG=en renders the English version (default: ru).
+# STORE_SHOTS_ONLY=03,08 renders only the shots whose file names start with those prefixes.
 
 const SETTLE_FRAMES := 150
 
 var shots := [
 	{"file": "01_city_exam", "mode": 1, "cam": 0, "tod": 1},
 	{"file": "02_cockpit", "mode": 1, "cam": 1, "tod": 0},
-	{"file": "03_city_aerial", "mode": 7, "aerial": true, "tod": 1},
+	{"file": "03_city_aerial", "mode": 7, "aerial": true, "tod": 1, "pos": Vector3(-25.0, 55.0, -45.0), "look": Vector3(0.0, 0.0, 70.0)},
 	{"file": "04_autodrome", "mode": 2, "cam": 0, "tod": 1},
 	{"file": "05_railway", "mode": 6, "cam": 0, "tod": 2},
 	{"file": "06_regulator", "mode": 5, "cam": 0, "tod": 1},
@@ -32,6 +33,11 @@ func _initialize() -> void:
 	if out_dir == "":
 		out_dir = ProjectSettings.globalize_path("res://store/google-play/screenshots")
 	DirAccess.make_dir_recursive_absolute(out_dir)
+	var only := OS.get_environment("STORE_SHOTS_ONLY")
+	if only != "":
+		var prefixes := Array(only.split(",", false))
+		shots = shots.filter(func(s: Dictionary) -> bool:
+			return prefixes.any(func(p: String) -> bool: return s["file"].begins_with(p)))
 
 func _next() -> void:
 	if current:
