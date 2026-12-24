@@ -88,10 +88,8 @@ static func entrance(b: Node3D, x: float, z_face: float) -> void:
 # Тонкий элемент без коллизии
 static func _thin(parent: Node3D, pos: Vector3, sz: Vector3, m: Material) -> void:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sz
-	bm.material = m
-	mi.mesh = bm
+	mi.mesh = SharedMeshes.box(sz)
+	mi.set_surface_override_material(0, m)
 	mi.position = pos
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)

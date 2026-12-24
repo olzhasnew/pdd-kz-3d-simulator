@@ -833,7 +833,7 @@ func _update_diagnostics_overlay() -> void:
 
 func _on_restart_pressed() -> void:
 	DisplayServer.tts_stop()
-	get_tree().reload_current_scene()
+	LoadingScreen.go_to_city(get_tree())
 
 # v8.1.4: после обучения/экзамена машина раньше просто замирала. Теперь можно сразу поехать по городу.
 var _city_drive_btn: Button = null
@@ -854,7 +854,7 @@ func _build_city_drive_button() -> void:
 func _on_city_drive_pressed() -> void:
 	DisplayServer.tts_stop()
 	GameSettings.current_mode = GameSettings.GameMode.FREE_DRIVE
-	get_tree().reload_current_scene()
+	LoadingScreen.go_to_city(get_tree())
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if result_panel and result_panel.visible and event is InputEventKey and event.pressed and not event.echo \

@@ -490,10 +490,9 @@ static func parked_body(shape: String, col: Color) -> MeshInstance3D:
 			var m := mi.get_active_material(0) as StandardMaterial3D
 			if m and m.albedo_color.is_equal_approx(PAINT_KEY):
 				paint_nodes.append(mi)
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var paint := StaticMeshMerger.Batch.new()
 		for mi in paint_nodes:
-			st.append_from(StaticMeshMerger._colored(mi.mesh, 0, Color.WHITE), 0, mi.transform)
+			paint.append(StaticMeshMerger._arrays(mi.mesh, 0), Color.WHITE, false, mi.transform)
 			if mi.mesh.get_surface_count() > 1:
 				var liner := MeshInstance3D.new()
 				var lm := ArrayMesh.new()
@@ -504,7 +503,8 @@ static func parked_body(shape: String, col: Color) -> MeshInstance3D:
 				holder.add_child(liner)
 			holder.remove_child(mi)
 		StaticMeshMerger.merge_direct(holder)
-		var out := st.commit()
+		var out := ArrayMesh.new()
+		paint.commit(out)
 		var rest := (holder.get_child(0) as MeshInstance3D).mesh
 		for i in range(rest.get_surface_count()):
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, rest.surface_get_arrays(i))

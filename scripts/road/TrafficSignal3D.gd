@@ -235,38 +235,23 @@ static func _visor_mesh() -> ArrayMesh:
 
 static func _disc(parent: Node3D, pos: Vector3, r: float, m: Material) -> void:
 	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = r
-	cm.bottom_radius = r
-	cm.height = 0.02
-	cm.radial_segments = 20
-	cm.rings = 1
-	cm.cap_bottom = false
-	cm.material = m
-	mi.mesh = cm
+	mi.mesh = SharedMeshes.cylinder(r, r, 0.02, 20, false)
+	mi.set_surface_override_material(0, m)
 	mi.position = pos
 	mi.rotation_degrees.x = 90.0
 	parent.add_child(mi)
 
 static func _cyl(parent: Node3D, pos: Vector3, rt: float, rb: float, h: float, m: Material) -> void:
 	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = rt
-	cm.bottom_radius = rb
-	cm.height = h
-	cm.radial_segments = 10
-	cm.rings = 1
-	cm.material = m
-	mi.mesh = cm
+	mi.mesh = SharedMeshes.cylinder(rt, rb, h, 10)
+	mi.set_surface_override_material(0, m)
 	mi.position = pos
 	parent.add_child(mi)
 
 static func _box(parent: Node3D, pos: Vector3, sz: Vector3, m: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sz
-	bm.material = m
-	mi.mesh = bm
+	mi.mesh = SharedMeshes.box(sz)
+	mi.set_surface_override_material(0, m)
 	mi.position = pos
 	parent.add_child(mi)
 	return mi

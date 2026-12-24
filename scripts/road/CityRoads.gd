@@ -7,14 +7,14 @@ const STEP := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const D := LanePath.TurnDirection
 const Ctl := StopLineTrigger.ControlType
 
-var parent: Node3D
+var parent: CityBootstrap
 var instructor: DrivingInstructor
 var roads := {}        # имя участка → словарь build_straight_road
 var arriving := {}     # [перекрёсток, направление] → половина улицы, которая сюда приводит
 var leaving := {}      # [перекрёсток, направление] → половина улицы, которая отсюда уходит
 var junctions := {}    # Vector2i → IntersectionController
 
-func _init(p: Node3D, instr: DrivingInstructor) -> void:
+func _init(p: CityBootstrap, instr: DrivingInstructor) -> void:
 	parent = p
 	instructor = instr
 
@@ -90,7 +90,9 @@ static func _spec(axis: String, ix: int, iz: int) -> Dictionary:
 	return s
 
 func build_streets() -> void:
-	for seg in CityMap.segments():
+	var segments := CityMap.segments()
+	for i in range(segments.size()):
+		var seg: Array = segments[i]
 		var axis: String = seg[0]
 		var a := Vector2i(seg[1], seg[2])
 		var b := a + (Vector2i(0, 1) if axis == "ns" else Vector2i(1, 0))
@@ -117,6 +119,7 @@ func build_streets() -> void:
 		register(r["back"], from_node, back)
 		leaving[[from_node, dir]] = r
 		leaving[[to_node, back]] = r["back"]
+		await parent.built(0.05 + 0.45 * float(i + 1) / segments.size())
 
 func register(half: Dictionary, node: Vector2i, dir: int) -> void:
 	arriving[[node, dir]] = half
