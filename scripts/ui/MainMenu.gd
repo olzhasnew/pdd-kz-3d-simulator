@@ -234,6 +234,21 @@ func _build_minimal_menu() -> void:
 	lang_btn.pressed.connect(func(): _switch_language("ru" if english else "en"))
 	row.add_child(lang_btn)
 	vbox.add_child(row)
+	var disclaimer := Label.new()
+	disclaimer.name = "DisclaimerLabel"
+	disclaimer.text = tr("Неофициальное учебное приложение. Не связано с госорганами РК, СпецЦОН и МВД.")
+	disclaimer.add_theme_font_size_override("font_size", 13)
+	disclaimer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	disclaimer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	disclaimer.modulate = Color(1, 1, 1, 0.65)
+	vbox.add_child(disclaimer)
+	var sources_btn := Button.new()
+	sources_btn.name = "SourcesButton"
+	sources_btn.text = tr("Источники правил и оговорка")
+	sources_btn.flat = true
+	sources_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	sources_btn.pressed.connect(func(): SourcesDialog.open(self))
+	vbox.add_child(sources_btn)
 	vbox.add_child(scroll)
 	scroll.visible = false
 	_settings_box = scroll

@@ -12,6 +12,16 @@ static func build() -> Translation:
 	return t
 
 const MAP := {
+	# SourcesDialog.gd / MainMenu.gd (v8.12.2)
+	"Неофициальное учебное приложение. Не связано с госорганами РК, СпецЦОН и МВД.": "Unofficial training app. Not affiliated with Kazakhstan government bodies, test centres or the Ministry of Internal Affairs.",
+	"Источники правил и оговорка": "Rule sources and disclaimer",
+	"Источники и оговорка": "Sources and disclaimer",
+	"Закрыть": "Close",
+	"«ПДД РК 3D» — неофициальное учебное приложение независимого разработчика. Оно не связано с государственными органами Республики Казахстан и не представляет их: ни МВД РК, ни Госкорпорацию «Правительство для граждан» (СпецЦОН), ни систему «Сергек». Приложение не оказывает госуслуг, не записывает на экзамен и не выдаёт водительских удостоверений.": "PDD KZ 3D is an unofficial training app by an independent developer. It is not affiliated with and does not represent any government body of the Republic of Kazakhstan, including the Ministry of Internal Affairs, the State Corporation \"Government for Citizens\" (driving test centres) and the Sergek system. The app does not provide government services, book exams or issue driving licences.",
+	"Правила и штрафы взяты из официальных текстов. Всегда сверяйтесь с их действующей редакцией:": "The rules and fines come from the official texts. Always check their current version:",
+	"Правила дорожного движения РК (постановление Правительства РК от 13.11.2014 № 1196)": "Traffic Rules of the Republic of Kazakhstan (Government Decree No. 1196 of 13.11.2014), in Russian",
+	"Кодекс РК об административных правонарушениях": "Code of Administrative Offences of the Republic of Kazakhstan, in Russian",
+	"Как получить водительское удостоверение (портал госуслуг gov.kz)": "How to get a driving licence (gov.kz government portal)",
 	# DrivingInstructor.gd
 	"п. 12.4 / п. 18.2 ПДД РК": "KZ Traffic Rules, cl. 12.4 / 18.2",
 	"Остановка на выделенной полосе для маршрутных ТС (Bus Lane) запрещена": "Stopping in a bus lane is prohibited",
